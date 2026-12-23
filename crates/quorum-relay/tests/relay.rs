@@ -271,7 +271,8 @@ fn the_code_that_passes_a_packet_on_does_not_allocate() {
             client.send(MediaKind::Audio, vec![1, 0xA0, n]);
             client.send(MediaKind::Video, vec![1, 0xB0, n, 9, 9, 9, 9, 9, 9, 9, 9, 9]);
         }
-        run(&mut all, &relay, Duration::from_millis(10));
+        // Paused video returns after `RESUME_WAIT_MS`: the measured run has to outlast it.
+        run(&mut all, &relay, Duration::from_millis(50));
     }
     let forwarded =
         metrics.packets_forwarded.load(std::sync::atomic::Ordering::Relaxed) - forwarded_before;
