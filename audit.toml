@@ -1,0 +1,4 @@
+# cargo-audit: `cargo audit`. As in deny.toml, an ignore needs maintainer approval, a reason and a
+# date.
+[advisories]
+ignore = []

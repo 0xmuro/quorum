@@ -1,0 +1,21 @@
+[package]
+name = "quorum-wasm"
+description = "WebAssembly bindings of the Quorum core for the web client"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+quorum-core.workspace = true
+quorum-e2ee.workspace = true
+quorum-invite.workspace = true
+quorum-proto.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

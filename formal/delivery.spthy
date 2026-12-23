@@ -1,0 +1,248 @@
+theory QuorumDelivery
+begin
+
+/*
+ SPDX-License-Identifier: AGPL-3.0-only
+
+ Who may move a room on at the delivery service, in the symbolic (Dolev-Yao)
+ model.
+
+ The commits of a room are encrypted, so the service cannot judge them. It takes one only when it
+ is signed by the delivery key of the epoch it leaves, and the signature names the key of the epoch
+ it goes to. Every member of an epoch derives that epoch's key from the epoch secret.
+
+ The service is **honest** here: a hostile one can refuse anything anyway. The adversary is the
+ network, everyone who holds the link (it knows a secret of the invitation), and every member that
+ was removed, with all it knew.
+
+ Run:     tamarin-prover --prove formal/delivery.spthy
+ Controls (each MUST make a lemma fail):
+   -D=NO_SIGNATURE_CHECK  the service takes whatever comes with the pass
+   -D=KEY_OF_THE_LINK     the key is derived from the invitation: the same in every epoch
+   -D=NO_TICKET_CHECK     the service gives a ticket of the relay to whatever comes with the pass
+   -D=NO_PUT_OUT_CHECK    the service puts out of the room whoever it is asked to with the pass
+ formal/check.sh runs them and checks the expected verdicts.
+
+ A ticket of the relay is asked for with the delivery key of the epoch the room is in, so
+ that the one who has the link, or has left, is given none. That the relay takes a ticket only with
+ the certificate it names rests on RFC 5763 (the DTLS handshake must show the certificate of the
+ offer) and on the relay comparing every fingerprint line of the offer; both are measured,
+ not modelled: a model of DTLS would assume what it was to prove.
+
+ A member removed from the group is put out of the room on a request signed the same way,
+ by the key of the epoch that removed it: the one removed, the one who has the
+ link and anyone who left before put nobody out. The members that are named are public names here;
+ that the one put out is told and keeps no seat is tested in
+ control/test/quorum_control/put_out_test.exs.
+
+ Not modelled: that a commit is a good one (a member of the epoch can sign rubbish; RFC 9750,
+ 5.3), the numbering of epochs, Welcomes (signed in the same way), who is in a room (so the model
+ lets the service free a room at any time, not only when those who showed its key have gone;
+ what the service counts as showing it is tested in control/test/quorum_control/room_test.exs).
+*/
+
+builtins: signing, hashing
+
+restriction a_checked_signature_is_good:
+  "All x y #i. Equal(x, y)@i ==> x = y"
+
+// The group.
+
+rule Found_Group:
+  [ Fr(~s), Fr(~es) ]
+  --[ Reached($r, ~es) ]->
+  [ !Epoch($r, ~s, ~es), !Link($r, ~s), Unclaimed($r) ]
+
+// A member commits: the next epoch has randomness unknown outside.
+rule Move_On:
+  let new = h(<'next', es, ~x>)
+  in
+  [ !Epoch($r, ~s, es), Fr(~x) ]
+  --[ Reached($r, new), Follows($r, es, new) ]->
+  [ !Epoch($r, ~s, new), !Next($r, es, new) ]
+
+// A removed member (or a stolen device) keeps the delivery key of its epoch. The epoch secret is
+// only used in hashes with randomness it never sees; the link secret it knew is given to anyone by
+// the next rule. The others move on by the rule above.
+rule Remove_Member:
+  [ !Epoch($r, ~s, es) ]
+  --[ Departed($r, es) ]->
+  [ Out(h(<'delivery', es>)) ]
+
+rule Link_Is_Known:
+  [ !Link($r, ~s) ]
+  --[ Link_Leaked($r) ]->
+  [ Out(~s) ]
+
+// The key of an epoch.
+
+#ifdef not KEY_OF_THE_LINK
+rule Key_Of_The_Epoch:
+  let key = h(<'delivery', es>)
+  in
+  [ !Epoch($r, ~s, es) ]
+  --[ Key_Of($r, es, pk(key)) ]->
+  [ !Key($r, es, key) ]
+#endif
+#ifdef KEY_OF_THE_LINK
+rule Key_Of_The_Link:
+  let key = h(<'delivery', ~s>)
+  in
+  [ !Epoch($r, ~s, es) ]
+  --[ Key_Of($r, es, pk(key)) ]->
+  [ !Key($r, es, key) ]
+#endif
+
+// What a member sends.
+
+rule Claim_By_Member:
+  [ !Key($r, es, key) ]
+  --[ Signed_Claim($r, es) ]->
+  [ Out(<pk(key), sign(<'claim', $r, pk(key)>, key)>) ]
+
+rule Commit_By_Member:
+  [ !Key($r, es, key), !Next($r, es, new), !Key($r, new, following), Fr(~c) ]
+  --[ Signed_Commit($r, es, pk(following), ~c) ]->
+  [ Out(<pk(following), ~c, sign(<'commit', $r, pk(following), ~c>, key)>) ]
+
+// A member requests a relay ticket for its certificate, signed with the epoch's delivery key.
+rule Ticket_Request_By_Member:
+  [ !Key($r, es, key), Fr(~f) ]
+  --[ Signed_Ticket_Request($r, es, ~f) ]->
+  [ Out(<~f, sign(<'ticket', $r, ~f>, key)>) ]
+
+// After a removal commit a member asks the service to remove that member, signed with the new
+// epoch's delivery key.
+rule Put_Out_Request_By_Member:
+  [ !Key($r, es, key) ]
+  --[ Signed_Put_Out($r, es, $m) ]->
+  [ Out(<$m, sign(<'put out', $r, $m>, key)>) ]
+
+// The service.
+
+// A fresh room belongs to the first claimer, the founder.
+rule Take_Claim:
+  [ Unclaimed($r), In(<k, sig>) ]
+  --[ Equal(verify(sig, <'claim', $r, k>, k), true), Claimed($r, k) ]->
+  [ Room($r, k), !Carried($r, k) ]
+
+#ifdef not NO_SIGNATURE_CHECK
+rule Take_Commit:
+  [ Room($r, k), In(<next, c, sig>) ]
+  --[ Equal(verify(sig, <'commit', $r, next, c>, k), true), Moved($r, k, next, c), Left_Key($r, k) ]->
+  [ Room($r, next), !Carried($r, next) ]
+#endif
+#ifdef NO_SIGNATURE_CHECK
+rule Take_Whatever_Comes:
+  [ Room($r, k), In(<next, c, sig>) ]
+  --[ Moved($r, k, next, c), Left_Key($r, k) ]->
+  [ Room($r, next), !Carried($r, next) ]
+#endif
+
+// The service issues a ticket only for a request signed with the room's current key. The state is
+// not changed, so the rule uses the keys the room has carried, with a restriction that excludes
+// keys it has left; taking and returning the state would loop the search.
+#ifdef not NO_TICKET_CHECK
+rule Issue_Ticket:
+  [ !Carried($r, k), In(<f, sig>) ]
+  --[ Equal(verify(sig, <'ticket', $r, f>, k), true), Ticketed($r, k, f) ]->
+  [ Out(<'ticket', $r, f>) ]
+#endif
+#ifdef NO_TICKET_CHECK
+rule Issue_Whatever_Comes:
+  [ !Carried($r, k), In(<f, sig>) ]
+  --[ Ticketed($r, k, f) ]->
+  [ Out(<'ticket', $r, f>) ]
+#endif
+
+restriction no_ticket_for_a_key_the_room_has_left:
+  "All r k f #i #j. Ticketed(r, k, f)@i & Left_Key(r, k)@j ==> #i < #j"
+
+// The service removes a member only on a request signed with the current key, written like the
+// tickets.
+#ifdef not NO_PUT_OUT_CHECK
+rule Put_Out:
+  [ !Carried($r, k), In(<m, sig>) ]
+  --[ Equal(verify(sig, <'put out', $r, m>, k), true), Put_Out($r, k, m) ]->
+  [ ]
+#endif
+#ifdef NO_PUT_OUT_CHECK
+rule Put_Out_Whatever_Comes:
+  [ !Carried($r, k), In(<m, sig>) ]
+  --[ Put_Out($r, k, m) ]->
+  [ ]
+#endif
+
+restriction no_put_out_for_a_key_the_room_has_left:
+  "All r k m #i #j. Put_Out(r, k, m)@i & Left_Key(r, k)@j ==> #i < #j"
+
+// The service forgets a room's key and the next claim takes it. Old signed claims may be replayed.
+rule Free_Room:
+  [ Room($r, k) ]
+  --[ Freed($r), Left_Key($r, k) ]->
+  [ Unclaimed($r) ]
+
+// Required properties.
+
+// An epoch's delivery key reaches the adversary only through a member who left with that epoch;
+// signatures and public keys reveal nothing.
+lemma the_key_of_an_epoch_stays_with_its_members [reuse]:
+  "All r es #i #k. Reached(r, es)@i & KU(h(<'delivery', es>))@k
+     ==> Ex q #d. Departed(q, es)@d & #d < #k"
+
+// A room with an epoch's key advances only on a signature of a member of that epoch, unless someone
+// left with it.
+lemma only_a_holder_of_the_epoch_moves_its_room_on:
+  "All r es k next c #m #i. Key_Of(r, es, k)@m & Moved(r, k, next, c)@i
+     ==> (Ex #j. Signed_Commit(r, es, next, c)@j & #j < #i)
+       | (Ex q #d. Departed(q, es)@d & #d < #i)"
+
+// A departed member cannot advance a room that has passed its epoch.
+lemma a_removed_member_moves_the_room_no_further:
+  "All r old es k next c #d #f #m #i.
+     Departed(r, old)@d & Follows(r, old, es)@f & Key_Of(r, es, k)@m & Moved(r, k, next, c)@i
+     ==> (Ex e #j. Signed_Commit(r, e, next, c)@j & #j < #i)
+       | (Ex q #x. Departed(q, es)@x & #x < #i)"
+
+// Tickets only for requests of a member of the current epoch, unless someone left with it: not for
+// a link holder or an earlier member.
+lemma only_a_holder_of_the_epoch_gets_a_ticket:
+  "All r es k f #m #i. Key_Of(r, es, k)@m & Ticketed(r, k, f)@i
+     ==> (Ex #j. Signed_Ticket_Request(r, es, f)@j & #j < #i)
+       | (Ex q #d. Departed(q, es)@d & #d < #i)"
+
+// Removal only of whom a member of the current epoch named, unless someone left with it; neither
+// the removed member with the previous key nor a link holder can remove anyone.
+lemma only_a_holder_of_the_epoch_puts_a_member_out:
+  "All r es k m #c #i. Key_Of(r, es, k)@c & Put_Out(r, k, m)@i
+     ==> (Ex #j. Signed_Put_Out(r, es, m)@j & #j < #i)
+       | (Ex q #d. Departed(q, es)@d & #d < #i)"
+
+// Shows the removal rule can apply.
+lemma a_member_puts_another_out:
+  exists-trace
+  "Ex r k m #i. Put_Out(r, k, m)@i & not (Ex e #x. Departed(r, e)@x) & not (Ex #l. Link_Leaked(r)@l)"
+
+// Shows the ticket rule can apply.
+lemma a_member_gets_a_ticket:
+  exists-trace
+  "Ex r k f #i. Ticketed(r, k, f)@i & not (Ex e #x. Departed(r, e)@x) & not (Ex #l. Link_Leaked(r)@l)"
+
+// A limit the model must find: a link holder who comes first takes a fresh room.
+lemma a_stranger_who_comes_first_takes_the_room:
+  exists-trace
+  "Ex r k #i #l. Claimed(r, k)@i & Link_Leaked(r)@l & not (Ex es #j. Signed_Claim(r, es)@j)"
+
+// Shows the freeing rule can apply.
+lemma a_freed_room_is_claimed_again:
+  exists-trace
+  "Ex r k j #a #f #b. Claimed(r, k)@a & Freed(r)@f & Claimed(r, j)@b & #a < #f & #f < #b
+     & not (Ex e #x. Departed(r, e)@x) & not (Ex #l. Link_Leaked(r)@l)"
+
+// Shows the other lemmas do not hold vacuously.
+lemma a_claimed_room_moves_twice:
+  exists-trace
+  "Ex r k n m c d #a #i #j. Claimed(r, k)@a & Moved(r, k, n, c)@i & Moved(r, n, m, d)@j
+     & #a < #i & #i < #j & not (Ex e #x. Departed(r, e)@x) & not (Ex #l. Link_Leaked(r)@l)"
+
+end

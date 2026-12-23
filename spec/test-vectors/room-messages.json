@@ -1,0 +1,252 @@
+{
+ "comment": "What members of a room pass to each other through the server. `passed` is the outer layer, `letters` what is sealed in the MLS group. Written out by hand in Python from the description of the format; read by quorum-room. Hex.",
+ "passed": [
+  {
+   "name": "ask",
+   "kind": "ask",
+   "bytes": "0101"
+  },
+  {
+   "name": "challenge",
+   "kind": "challenge",
+   "bytes": "0102000102030405060708090a0b0c0d0e0f",
+   "body": "000102030405060708090a0b0c0d0e0f"
+  },
+  {
+   "name": "request",
+   "kind": "request",
+   "bytes": "01037365616c6564",
+   "body": "7365616c6564"
+  },
+  {
+   "name": "welcome",
+   "kind": "welcome",
+   "bytes": "010409090909090909090909090909090909",
+   "body": "09090909090909090909090909090909"
+  },
+  {
+   "name": "refused",
+   "kind": "refused",
+   "bytes": "0105"
+  },
+  {
+   "name": "group",
+   "kind": "group",
+   "bytes": "0106000100026d6c73",
+   "body": "000100026d6c73"
+  },
+  {
+   "name": "waiting",
+   "kind": "waiting",
+   "bytes": "0107"
+  },
+  {
+   "name": "declined",
+   "kind": "declined",
+   "bytes": "0108"
+  }
+ ],
+ "passed_refused": [
+  {
+   "name": "empty",
+   "bytes": ""
+  },
+  {
+   "name": "version alone",
+   "bytes": "01"
+  },
+  {
+   "name": "another version",
+   "bytes": "0001"
+  },
+  {
+   "name": "a later version",
+   "bytes": "0201"
+  },
+  {
+   "name": "unknown kind",
+   "bytes": "0109"
+  },
+  {
+   "name": "waiting with a body",
+   "bytes": "010778"
+  },
+  {
+   "name": "declined with a body",
+   "bytes": "010878"
+  },
+  {
+   "name": "kind zero",
+   "bytes": "0100"
+  },
+  {
+   "name": "ask with a body",
+   "bytes": "010178"
+  },
+  {
+   "name": "refused with a body",
+   "bytes": "010578"
+  },
+  {
+   "name": "short challenge",
+   "bytes": "0102000000000000000000000000000000"
+  },
+  {
+   "name": "long challenge",
+   "bytes": "01020000000000000000000000000000000000"
+  },
+  {
+   "name": "empty request",
+   "bytes": "0103"
+  },
+  {
+   "name": "short welcome id",
+   "bytes": "0104000000000000000000000000000000"
+  },
+  {
+   "name": "long welcome id",
+   "bytes": "01040000000000000000000000000000000000"
+  },
+  {
+   "name": "empty group message",
+   "bytes": "0106"
+  }
+ ],
+ "letters": [
+  {
+   "name": "joined",
+   "from": 2,
+   "to": 1,
+   "words": "joined",
+   "bytes": "01000000020000000101"
+  },
+  {
+   "name": "hand up",
+   "from": 1,
+   "to": 2,
+   "words": "hand up",
+   "bytes": "0100000001000000020501"
+  },
+  {
+   "name": "hand down",
+   "from": 3,
+   "to": 2,
+   "words": "hand down",
+   "bytes": "0100000003000000020500"
+  },
+  {
+   "name": "offer",
+   "from": 1,
+   "to": 2,
+   "words": "offer",
+   "negotiation": 4294967295,
+   "text": "v=0\r\n",
+   "bytes": "01000000010000000202ffffffff763d300d0a"
+  },
+  {
+   "name": "answer",
+   "from": 4294967295,
+   "to": 1,
+   "words": "answer",
+   "negotiation": 7,
+   "text": "v=0",
+   "bytes": "01ffffffff000000010300000007763d30"
+  },
+  {
+   "name": "candidate",
+   "from": 1,
+   "to": 2,
+   "words": "candidate",
+   "negotiation": 3,
+   "text": "candidate:1",
+   "mid": "0",
+   "line": 65535,
+   "bytes": "010000000100000002040000000301013001ffff63616e6469646174653a31"
+  },
+  {
+   "name": "candidate without mid and line, and empty",
+   "from": 1,
+   "to": 2,
+   "words": "candidate",
+   "negotiation": 0,
+   "text": "",
+   "mid": null,
+   "line": null,
+   "bytes": "01000000010000000204000000000000"
+  }
+ ],
+ "letters_refused": [
+  {
+   "name": "empty",
+   "bytes": ""
+  },
+  {
+   "name": "hand without its byte",
+   "bytes": "01000000010000000205"
+  },
+  {
+   "name": "hand that is neither up nor down",
+   "bytes": "0100000001000000020502"
+  },
+  {
+   "name": "hand with more",
+   "bytes": "010000000100000002050100"
+  },
+  {
+   "name": "another version",
+   "bytes": "02000000010000000201"
+  },
+  {
+   "name": "from nobody",
+   "bytes": "01000000000000000201"
+  },
+  {
+   "name": "to nobody",
+   "bytes": "01000000010000000001"
+  },
+  {
+   "name": "joined with more",
+   "bytes": "0100000001000000020178"
+  },
+  {
+   "name": "unknown words",
+   "bytes": "01000000010000000209"
+  },
+  {
+   "name": "offer without text",
+   "bytes": "0100000001000000020200000001"
+  },
+  {
+   "name": "offer cut in the number",
+   "bytes": "010000000100000002020000"
+  },
+  {
+   "name": "offer that is not text",
+   "bytes": "0100000001000000020200000001ff"
+  },
+  {
+   "name": "candidate cut",
+   "bytes": "0100000001000000020400000001"
+  },
+  {
+   "name": "candidate with a flag that is neither",
+   "bytes": "01000000010000000204000000010200"
+  },
+  {
+   "name": "candidate with a mid longer than there is",
+   "bytes": "010000000100000002040000000101056162"
+  },
+  {
+   "name": "candidate with a line cut",
+   "bytes": "0100000001000000020400000001000100"
+  },
+  {
+   "name": "candidate with a line flag that is neither",
+   "bytes": "01000000010000000204000000010007"
+  },
+  {
+   "name": "candidate with a mid too long",
+   "bytes": "010000000100000002040000000101416d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d0063"
+  }
+ ]
+}

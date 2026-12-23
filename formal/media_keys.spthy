@@ -1,0 +1,168 @@
+theory QuorumMediaKeys
+begin
+
+/*
+ SPDX-License-Identifier: AGPL-3.0-only
+
+ What the media key schedule adds on top of MLS, in the symbolic (Dolev-Yao) model: the adversary owns the
+ network, replays and alters what it likes, and may learn any epoch secret a member holds.
+
+ MLS itself is taken as an ideal group key distribution: every epoch has a fresh secret, and only
+ members that were not removed receive it. TreeKEM, the MLS key schedule and its signatures are
+ analysed elsewhere and are not proved again here.
+
+ Run:     tamarin-prover --prove formal/media_keys.spthy
+ Controls (each MUST make a lemma fail, otherwise the proofs above mean nothing):
+   -D=ALLOW_REINSTALL   a member may install an epoch that is not newer than the installed one
+   -D=KEEP_DELIVERING   removed members keep receiving epoch secrets
+ formal/check.sh runs all three and checks the expected verdicts.
+
+ Not modelled: real time (the 2 second grace is "until the receiver retires the epoch"), the replay
+ window, the key id layout, the cipher suites, the hybrid key exchange inside MLS.
+*/
+
+builtins: symmetric-encryption, hashing, natural-numbers
+
+// The group, as an ideal MLS provides it.
+
+rule Create_Group:
+  [ Fr(~g) ]
+  --[ GroupMade(~g) ]->
+  [ !Group(~g), Latest(~g, %1) ]
+
+// A member is a fresh value that also names its only key ring, so the prover knows there is no
+// second. It starts at epoch one, which the group never issues, with no secret.
+rule Add_Member:
+  [ !Group(g), Fr(~M) ]
+  --[ Added(g, ~M) ]->
+  [ !Member(g, ~M), Ring(~M, g, %1, 'none', %1), Out(~M) ]
+
+rule New_Epoch:
+  [ !Group(g), Latest(g, %n), Fr(~k) ]
+  --[ EpochMade(g, %n %+ %1, ~k) ]->
+  [ Latest(g, %n %+ %1), !Epoch(g, %n %+ %1, ~k) ]
+
+rule Receive_Commit:
+  [ !Member(g, M), !Epoch(g, %n, k) ]
+  --[ Holds(g, M, %n) ]->
+  [ !Held(g, M, %n, k) ]
+
+rule Remove_Member:
+  [ !Member(g, M), !Epoch(g, %n, k) ]
+  --[ Removed(g, M, %n) ]->
+  [ ]
+
+#ifdef KEEP_DELIVERING
+// Control: delivery to a removed member is possible.
+#else
+restriction a_removed_member_receives_nothing_from_that_epoch_on:
+  "All g M %n %m #i #j. Removed(g, M, %n)@i & Holds(g, M, %m)@j ==> %m << %n"
+#endif
+
+// The key ring.
+
+// Installing an epoch consumes the old ring: the old sender is gone and the new counts from one.
+// Old receiving keys stay until retired.
+rule Install_Epoch:
+  [ !Held(g, ~M, %n, k), Ring(~M, g, %last, old, %c), Fr(~rx) ]
+  --[ Install(g, ~M, %n, k), Newer(%n, %last), At(~M, %last, %c), Becomes(~M, %n, %1), Receives(~rx, g, ~M, %n, k) ]->
+  [ Ring(~M, g, %n, k, %1), Receiving(~rx, g, ~M, %n, k) ]
+
+#ifdef ALLOW_REINSTALL
+// Control: a held epoch may be installed again, as after restoring old state.
+#else
+restriction only_a_newer_epoch_is_installed:
+  "All %n %last #i. Newer(%n, %last)@i ==> %last << %n"
+#endif
+
+// Receiving keys of one installation, named by a fresh value like the ring.
+rule Retire:
+  [ Receiving(~rx, g, M, %n, k) ]
+  --[ Retire(g, M, %n), Retired(~rx), Used(~rx, g, M, %n, k) ]->
+  [ ]
+
+// A frame: the key id names sender and epoch; the header is authenticated with the body.
+rule Send:
+  let key = h(<'sframe', k, ~S>) in
+  [ !Held(g, ~S, %n, k), Ring(~S, g, %n, k, %c), Fr(~m) ]
+  --[ Sent(g, ~S, %n, k, %c, ~m), Nonce(key, %c), At(~S, %n, %c), Becomes(~S, %n, %c %+ %1) ]->
+  [ Ring(~S, g, %n, k, %c %+ %1), Out(<~S, %n, %c, senc(<~m, ~S, %n, %c>, key)>) ]
+
+rule Accept:
+  let key = h(<'sframe', k, S>) in
+  [ Receiving(~rx, g, R, %n, k), In(<S, %n, %c, senc(<m, S, %n, %c>, key)>) ]
+  --[ Accept(g, R, S, %n, m), Differ(R, S), Used(~rx, g, R, %n, k) ]->
+  [ Receiving(~rx, g, R, %n, k) ]
+
+// Own key ids only encrypt.
+restriction nobody_accepts_its_own_key_id:
+  "All x y #i. Differ(x, y)@i ==> not (x = y)"
+
+// The adversary may take any held epoch secret (a stolen or hostile device).
+rule Reveal_Epoch_Secret:
+  [ !Held(g, M, %n, k) ]
+  --[ Reveal(g, M, %n) ]->
+  [ Out(k) ]
+
+// Required properties.
+
+// Shows the universal lemmas are not vacuous.
+lemma a_frame_can_be_sent_and_accepted:
+  exists-trace
+  "Ex g R S %n k %c m #i #j.
+     Sent(g, S, %n, k, %c, m)@i & Accept(g, R, S, %n, m)@j & #i < #j
+     & not (Ex g2 M %x #r. Reveal(g2, M, %x)@r)"
+
+// Helper for the counter lemmas: a ring only moves forward. False in the control that reinstalls
+// old epochs, where it must not be assumed.
+#ifdef ALLOW_REINSTALL
+#else
+lemma a_ring_only_moves_forward [reuse, use_induction]:
+  "All M %n %c %x %d #i #j.
+     Becomes(M, %n, %c)@i & At(M, %x, %d)@j & #i < #j
+     ==> (%x = %n & (%d = %c | %c << %d)) | %n << %x"
+
+lemma installed_epochs_only_grow [reuse]:
+  "All g M %n %m k l #i #j.
+     Install(g, M, %n, k)@i & Install(g, M, %m, l)@j & #i < #j ==> %n << %m"
+#endif
+
+// Receiving side helpers; without them the search walks back through accepted frames without end.
+lemma receiving_keys_come_from_an_installation [reuse, use_induction]:
+  "All rx g M %n k #i. Used(rx, g, M, %n, k)@i ==> Ex #j. Receives(rx, g, M, %n, k)@j & #j < #i"
+
+lemma retired_receiving_keys_are_never_used_again [reuse, use_induction]:
+  "All rx g M %n k #i #j. Retired(rx)@i & Used(rx, g, M, %n, k)@j ==> #j < #i | #j = #i"
+
+// A repeated key and counter breaks AES-GCM.
+lemma a_key_and_counter_are_never_used_twice:
+  "All key %c #i #j. Nonce(key, %c)@i & Nonce(key, %c)@j ==> #i = #j"
+
+lemma media_stays_secret_unless_a_secret_of_its_epoch_is_revealed:
+  "All g S %n k %c m #i #j.
+     Sent(g, S, %n, k, %c, m)@i & K(m)@j ==> Ex M #r. Reveal(g, M, %n)@r"
+
+// A removed member's device reveals nothing said after removal unless another member's secret of
+// that epoch leaks.
+lemma a_removed_member_learns_nothing_said_from_its_removal_on:
+  "All g X %n S %e k %c m #r #i #j.
+     Removed(g, X, %n)@r & Sent(g, S, %e, k, %c, m)@i & K(m)@j & (%e = %n | %n << %e)
+     ==> Ex M #v. Reveal(g, M, %e)@v & not (M = X)"
+
+lemma an_accepted_frame_was_sent_by_that_member_unless_a_secret_was_revealed:
+  "All g R S %n m #i.
+     Accept(g, R, S, %n, m)@i & not (Ex M #r. Reveal(g, M, %n)@r)
+     ==> Ex k %c #j. Sent(g, S, %n, k, %c, m)@j & #j < #i"
+
+// A weakness the model must find (RFC 9605 §7.2, threat model).
+lemma a_member_can_send_in_another_members_name:
+  exists-trace
+  "Ex g R S X %n m #i #r.
+     Accept(g, R, S, %n, m)@i & Reveal(g, X, %n)@r & not (X = S) & not (X = R)
+     & not (Ex k %c #j. Sent(g, S, %n, k, %c, m)@j)
+     & not (Ex #v. Reveal(g, S, %n)@v) & not (Ex #v. Reveal(g, R, %n)@v)"
+
+lemma nothing_is_accepted_for_an_epoch_after_it_was_retired:
+  "All g R S %n m #i #j. Retire(g, R, %n)@i & Accept(g, R, S, %n, m)@j ==> #j < #i"
+
+end

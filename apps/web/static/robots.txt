@@ -1,0 +1,3 @@
+# Rooms are private: nothing under /r/ is for a search index.
+User-agent: *
+Disallow: /r/

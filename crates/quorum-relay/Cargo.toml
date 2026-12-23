@@ -1,0 +1,33 @@
+[package]
+name = "quorum-relay"
+description = "The relay (SFU) of Quorum: who is let in, and what is passed on"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+base64ct.workspace = true
+libcrux-ed25519.workspace = true
+quorum-proto.workspace = true
+quorum-test-alloc = { workspace = true, optional = true }
+str0m.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+ed25519-dalek.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+
+[features]
+# Counts room thread allocations (quorum-test-alloc) for tests; the program never sets the
+# allocator.
+count-allocs = ["dep:quorum-test-alloc"]
+# Fuzz target entry points; not an API.
+fuzzing = []
+
+[lints]
+workspace = true

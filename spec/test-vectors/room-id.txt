@@ -1,0 +1,20 @@
+# Test vectors for the text form of a room id.
+# Every implementation of the protocol (Rust: crates/quorum-proto, Elixir: control/) must agree
+# with this file. One case per line: `valid<TAB>text` or `invalid<TAB>text`; the text may be
+# empty. Lines that start with `#` are comments.
+valid	00000000000000000000000000000000
+valid	00112233445566778899aabbccddeeff
+valid	ffffffffffffffffffffffffffffffff
+valid	0123456789abcdef0123456789abcdef
+invalid	
+invalid	0
+invalid	00112233445566778899aabbccddee
+invalid	00112233445566778899aabbccddeeff0
+invalid	00112233445566778899AABBCCDDEEFF
+invalid	00112233445566778899aabbccddeefg
+invalid	+0112233445566778899aabbccddeeff
+invalid	 0112233445566778899aabbccddeeff
+invalid	00112233445566778899aabbccddeef 
+invalid	0x112233445566778899aabbccddeeff
+invalid	00112233-4455-6677-8899-aabbccddeeff
+invalid	éééééééééééééééé

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# What the build of deploy/Dockerfile may see: everything is left out but what is named, so that no
+# secret of the working tree (deploy/.env, a key) can reach an image.
+*
+!LICENSE
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!crates
+!spec
+!scripts/build-wasm.sh
+!apps/web
+apps/web/node_modules
+apps/web/.svelte-kit
+apps/web/build
+apps/web/src/lib/core/pkg
+apps/web/src/lib/core/room-pkg
+!control/mix.exs
+!control/mix.lock
+!control/config
+!control/lib
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx

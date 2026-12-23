@@ -1,0 +1,209 @@
+{
+  "cases": [
+    {
+      "about": "a ticket in its first second",
+      "expect": "ok",
+      "expires_at": 1800000030,
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "id": "3c82de578a4b50227563463f5b306758",
+      "name": "valid",
+      "now": 1800000000,
+      "room": "01ac6c7656a40e5c73602bf8d665713c",
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "ten seconds before it was issued is still allowed (a clock ahead at the issuer)",
+      "expect": "ok",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "valid at the earliest second",
+      "now": 1799999990,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "the last second before the term ends",
+      "expect": "ok",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "valid at the last second",
+      "now": 1800000029,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "more than ten seconds before it was issued",
+      "expect": "not_yet_valid",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "not yet valid",
+      "now": 1799999989,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "at the second the term ends",
+      "expect": "expired",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "expired",
+      "now": 1800000030,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "120 seconds is the longest term",
+      "expect": "ok",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "longest term",
+      "now": 1800000119,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d20000783c82de578a4b50227563463f5b30675814389c8d6c39cf7babd4a002bc1e4041a23b7b752de6952582f6623388482b04090509256fc8b46cb54fa4ea5af4e20a4bd5e6fae5b3e825bc17c0b533bf330f"
+    },
+    {
+      "about": "121 seconds, signed",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "term too long",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d20000793c82de578a4b50227563463f5b30675865c3aafeedf4debcca0beb9ed3905edc37512099fd81877313896d8f85e1f2469b0b9751216ce1445c6266e4c848e1090b6f6aad2e01efb538d91acc9cdcb60b"
+    },
+    {
+      "about": "no term, signed",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "term zero",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d20000003c82de578a4b50227563463f5b306758d006f6560f1c8ce5ccd96b4d10a8a4f72f75250f92f2b8920e5863937853949fec33b299ff3dfcd7166261c8758ad4cfbeb1dbecf08a1b5afac2b9fbc4a98f05"
+    },
+    {
+      "about": "a version this reader does not know, signed",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "version 2",
+      "now": 1800000000,
+      "ticket": "020000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b30675889357da255823b3d5a6377afb23930c2098203a2bf48fdfa5940aeca55834340eab7775f50e98259f1a17d9d51345887ddcec6fbed45ddfed5c645c940dc5207"
+    },
+    {
+      "about": "version zero, signed",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "version 0",
+      "now": 1800000000,
+      "ticket": "000000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758e33390f746df128a0557db185e86e2a19875cc33c5a892768c060a3f704475502260b3843fcfd05124669d0c224094c5bd8044523793d42562da17336feac509"
+    },
+    {
+      "about": "a reserved flag, signed",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "flags set",
+      "now": 1800000000,
+      "ticket": "010100000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b3067583fcc37da4c7c0cfb8db5f80710f5871314721b9a5a41887c1c97d5c3ad2eb1e3633df235393ec902637174b7e0a3c121b6d8cc70d900849999737bae0bfd1700"
+    },
+    {
+      "about": "one byte missing",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "too short",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d09"
+    },
+    {
+      "about": "one byte more",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "too long",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c00"
+    },
+    {
+      "about": "nothing",
+      "expect": "malformed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "empty",
+      "now": 1800000000,
+      "ticket": ""
+    },
+    {
+      "about": "a key id the relay does not hold, signed",
+      "expect": "unknown_key",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "unknown key",
+      "now": 1800000000,
+      "ticket": "010000000008a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758568e4ab9489955fca3cfeaad391d62d5b60220875aceacc3dc17cd70f787991e32b04b4e55ed202fd4445319b839419e32ae0df0374c32087a5d296c96f0f705"
+    },
+    {
+      "about": "the key id is known but another key signed",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "signed by another key",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b30675827a89e6f2c9221bdef6c5027594a26902fe308023573e5239ea2d76d5f084cfaabf540731541a0b0523dd8d1423a414e2a552ed51767d1c6638dfe4db9017500"
+    },
+    {
+      "about": "the last bit of the signature",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "signature bit flipped",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090d"
+    },
+    {
+      "about": "S plus the group order: the same point, a scalar RFC 8032 section 5.1.7 refuses",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "signature scalar not reduced",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231bcf4eedc750866db90cf200ad2b5f67479f4dc2770069c7432685ba4f430d091c"
+    },
+    {
+      "about": "a byte of the room changed after signing",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "room changed",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0300ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "a byte of the fingerprint changed after signing",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "fingerprint changed",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4fa914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "a byte of the term changed after signing",
+      "expect": "signature",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "lifetime changed",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001f3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "a ticket for another relay, signed",
+      "expect": "wrong_relay",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "another relay",
+      "now": 1800000000,
+      "ticket": "010000000007f2a660493cf182f9afbf9d31b083a89e01ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b3067583b91a47f4fa1bdd5f85202ccf66236b2ba6819f2ed5729a34a5e489ad47f9460af8212bf63136ba01650f1dc14b60405c9f48defae41d13ce2bfe5af0be30e0f"
+    },
+    {
+      "about": "the offer shows another certificate than the ticket names",
+      "expect": "fingerprint",
+      "fingerprint": "2179a6913ca332f07b3d0df98a472766385439f815fee17e5910a4973a185f23",
+      "name": "another certificate",
+      "now": 1800000000,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c"
+    },
+    {
+      "about": "the same ticket a second time",
+      "expect": "replayed",
+      "fingerprint": "4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950",
+      "name": "used before",
+      "now": 1800000001,
+      "ticket": "010000000007a9d273106d7cc2d932a065c009bdfb0301ac6c7656a40e5c73602bf8d665713c4ea914ba9c73f574ff6b0dcaf1dd2a2c044155e594450135efda628ae9295950000000006b49d200001e3c82de578a4b50227563463f5b306758dad74038f5be09bedfbf11355e579c2ef1eee299ca2a8e7835c5d0c4d7ec231be27af76a36235b613655090a4d6588329f4dc2770069c7432685ba4f430d090c",
+      "used_before": true
+    }
+  ],
+  "key_id": 7,
+  "label": "quorum relay ticket v1",
+  "layers": "control checks every case but fingerprint and replayed (they belong to the relay, which has the offer and the memory)",
+  "length": 160,
+  "made_by": "Erlang/OTP :crypto; python3 -m json.tool formats it",
+  "other_public": "97e7fe004c9e29ec89cad4d00f987e6a01309d4970e3ee610c3e422cd9dde560",
+  "public": "92de1583ea842d005ab9a3b1ea5cf654ced51092d7d38aa4d3fff9b9da2dd3de",
+  "relay": "a9d273106d7cc2d932a065c009bdfb03",
+  "secret": "19a55bfad874d73a8cc184156af8b334a5af31df0249cc6769ba5cee1d73e839"
+}

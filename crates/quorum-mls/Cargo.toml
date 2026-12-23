@@ -1,0 +1,37 @@
+[package]
+name = "quorum-mls"
+description = "Media keys from an MLS group: the OpenMLS side of SFrame (RFC 9605, 5.2)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libcrux-ed25519.workspace = true
+openmls.workspace = true
+openmls_traits.workspace = true
+quorum-e2ee.workspace = true
+quorum-invite.workspace = true
+quorum-proto.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+# A real provider and credentials for tests; the library is generic over the provider.
+openmls = { workspace = true, features = ["libcrux-provider"] }
+openmls_basic_credential.workspace = true
+openmls_libcrux_crypto.workspace = true
+# Second implementation of the invitation derivations, sealing and delivery signatures.
+aes-gcm = { workspace = true, features = ["alloc"] }
+ed25519-dalek.workspace = true
+hkdf.workspace = true
+serde_json.workspace = true
+# Second implementation of the SFrame MLS key schedule.
+sframe.workspace = true
+# Commit duty rules, run on real groups.
+quorum-core.workspace = true
+
+[lints]
+workspace = true

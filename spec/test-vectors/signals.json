@@ -1,0 +1,49 @@
+{
+  "comment": "What one member passes to another through the room channel: bytes the server does not read. Read by control/ (what a client sends) and apps/web (what the server passes on, with the sender's number added). The size limit is in spec/limits.txt.",
+  "accepted": [
+    {
+      "name": "bytes for a member",
+      "sent": { "to": 2, "data": "AQE=" },
+      "relayed": { "data": "AQE=" }
+    },
+    {
+      "name": "with an unknown field, to the highest number",
+      "sent": { "to": 4294967295, "data": "AQIDBA==", "extra": true },
+      "relayed": { "data": "AQIDBA==" }
+    },
+    {
+      "name": "one byte",
+      "sent": { "to": 1, "data": "/w==" },
+      "relayed": { "data": "/w==" }
+    }
+  ],
+  "refused_by_server": [
+    {},
+    { "to": 2 },
+    { "data": "AQE=" },
+    { "to": 2, "data": "" },
+    { "to": 2, "data": 5 },
+    { "to": 2, "data": null },
+    { "to": 2, "data": "AQE" },
+    { "to": 2, "data": "AQ E=" },
+    { "to": 2, "data": "not base64!" },
+    { "to": 0, "data": "AQE=" },
+    { "to": "2", "data": "AQE=" },
+    { "to": -1, "data": "AQE=" },
+    { "to": 4294967296, "data": "AQE=" },
+    { "to": 1.5, "data": "AQE=" },
+    { "to": 2, "negotiation": 1, "kind": "offer", "sdp": "v=0" }
+  ],
+  "unreadable_by_client": [
+    {},
+    { "data": "AQE=" },
+    { "from": 0, "data": "AQE=" },
+    { "from": "1", "data": "AQE=" },
+    { "from": 1 },
+    { "from": 1, "data": "" },
+    { "from": 1, "data": 5 },
+    { "from": 1, "data": "AQE" },
+    { "from": 1, "data": "AQ E=" },
+    { "from": 1, "negotiation": 1, "kind": "offer", "sdp": "v=0" }
+  ]
+}

@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+syntax = "proto3";
+
+package quorum.v1;
+
+// Inclusive range of protocol versions a peer speaks (crates/quorum-proto: VersionRange). Receivers
+// reject values above 65535 and min greater than max.
+message VersionRange {
+  uint32 min = 1;
+  uint32 max = 2;
+}

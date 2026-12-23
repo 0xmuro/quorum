@@ -1,0 +1,23 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{ex,exs,yml,yaml,toml,proto,md,json}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab
+
+# The web app is formatted by prettier with tabs.
+[apps/web/**]
+indent_style = tab
+
+# Test vectors keep trailing spaces on purpose: they are cases.
+[spec/test-vectors/*]
+trim_trailing_whitespace = false

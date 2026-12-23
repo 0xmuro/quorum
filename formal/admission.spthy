@@ -1,0 +1,473 @@
+theory QuorumAdmission
+begin
+
+/*
+ SPDX-License-Identifier: AGPL-3.0-only
+
+ Who gets into a room, in the symbolic (Dolev-Yao) model. The adversary is the server
+ and the network: it carries, drops, alters and invents every message. The invitation secret `s`
+ travels in the fragment of the link, which no server sees; the adversary learns it only if the
+ link leaks, or because it was once a member.
+
+ MLS is reduced to what admission depends on: a commit makes a new epoch secret from the old one,
+ fresh randomness and a pre-shared key derived from `s`; the newcomer receives the intermediate
+ "joiner secret" under its own key, and the group's description (with the room policy `p`) under a
+ key that needs the pre-shared key too (RFC 9420, 8.4 and 12.4.3.1).
+
+ Run:     tamarin-prover --prove formal/admission.spthy
+ Controls (each MUST make a lemma fail, otherwise the proofs above mean nothing):
+   -D=NO_REQUEST_TAG    members add whoever asks, sealed under the invitation or not
+   -D=NO_PSK            the invitation is not mixed into the keys
+   -D=NO_JOINER_CHECK   members mix it in, but a joiner also takes a Welcome without it
+   -D=NO_APPROVAL       after a removal the room keeps admitting on request
+   -D=NO_POSSESSION     a request need not prove that its sender holds the key it names
+   -D=NO_POLICY_BINDING the policy travels beside the keys instead of inside them
+   -D=NO_REQUEST_SEAL   the request shows who asks
+   -D=NO_CHALLENGE      a challenge once answered can be answered with the same request again
+ formal/check.sh runs them and checks the expected verdicts.
+
+ Not modelled: signatures and identities, TreeKEM, commits reaching the other members, the policy
+ comparison of the joiner (checked by tests), who is a member (so the return of one
+ who still has a leaf is checked by tests), organizers.
+*/
+
+builtins: asymmetric-encryption, symmetric-encryption, hashing, signing
+
+// The room and its link.
+
+// A room id and a policy are public names known to the server. Member state is keyed by its
+// invitation, so the prover knows there is one such state and a replaced invitation never returns.
+rule Create_Room:
+  [ Fr(~s), Fr(~M), Fr(~es) ]
+  --[ Made(~M, $r, ~s, ~es, $p), InviteMade(~s) ]->
+  [ !Invite($r, ~s), Member(~s, ~M, $r, ~es, $p), !Holds(~M, $r, ~s, ~es, $p), !Admitter(~M) ]
+
+// A leaked link.
+rule Leak_Invite:
+  [ !Invite($r, ~s) ]
+  --[ Leaked(~s) ]->
+  [ Out(~s) ]
+
+// Asking and admitting.
+
+// A member ready to admit publishes a fresh challenge, spent by the one admission that answers it.
+// Its two-minute expiry is not modelled; it only narrows the window. The admitting member is the
+// room's creator in any epoch, since depending on the epoch would make the prover loop.
+rule Give_Challenge:
+  [ !Admitter(~M), Fr(~c) ]
+  --[ Challenged(~M, ~c) ]->
+  [ Pending(~M, ~c), !Was_Given(~M, ~c) ]
+
+rule Challenge_Travels:
+  [ !Was_Given(~M, ~c) ]
+  -->
+  [ Out(~c) ]
+
+// Control: answered challenges are not spent, so a request works twice.
+#ifdef NO_CHALLENGE
+rule A_Spent_Challenge_Comes_Back:
+  [ !Was_Given(~M, ~c) ]
+  -->
+  [ Pending(~M, ~c) ]
+#endif
+
+// The member checks that the newcomer holds the private key it asks with now: it signed this
+// challenge. The control NO_POSSESSION skips the check.
+#ifdef not NO_POSSESSION
+restriction a_request_proves_possession_of_its_key:
+  "All x y #i. Eq(x, y)@i ==> x = y"
+#endif
+
+restriction where_approval_is_asked_nobody_is_admitted_on_request_alone:
+  "All s p #i. OpenAdmission(s, p)@i ==> not (p = 'approval')"
+
+// A room that asked for approval never stops. Members refuse such a commit (tested in quorum-mls);
+// it is assumed here so that the prover need not walk the chain of epochs.
+restriction approval_once_asked_stays:
+  "All s p #i #j. OpenAdmission(s, p)@i & Gated(s)@j ==> #i < #j"
+
+// A request holds the newcomer's key, name and answered challenge, sealed with an authenticated
+// cipher under an invitation key: only an invitation holder can make one, and the server does not
+// learn who asks.
+//
+// The newcomer's public key is still given to the adversary: nothing may rest on a public key
+// staying secret. Without this, controls NO_PSK and NO_JOINER_CHECK find no attack.
+#ifdef not NO_REQUEST_SEAL
+rule Ask_To_Join:
+  [ !Invite($r, ~s), In(c), Fr(~J), Fr(~dk), Fr(~name) ]
+  --[ Asked(~J, $r, ~s, pk(~dk)), Answers(pk(~dk), c), Gives_Name(~name, ~s) ]->
+  [ Asking(~J, $r, ~s, ~dk), Out(pk(~dk)), Out(senc(<$r, pk(~dk), ~name, c, sign(<'possess', $r, c>, ~dk)>, h(<'request', ~s, $r>))) ]
+#endif
+
+// Control: the request carries the invitation mark but hides nothing.
+#ifdef NO_REQUEST_SEAL
+rule Ask_To_Join_In_The_Open:
+  [ !Invite($r, ~s), In(c), Fr(~J), Fr(~dk), Fr(~name) ]
+  --[ Asked(~J, $r, ~s, pk(~dk)), Answers(pk(~dk), c), Gives_Name(~name, ~s) ]->
+  [ Asking(~J, $r, ~s, ~dk), Out(<$r, pk(~dk), ~name>),
+    Out(senc(<$r, pk(~dk), ~name, c, sign(<'possess', $r, c>, ~dk)>, h(<'request', ~s, $r>))) ]
+#endif
+
+#ifdef not NO_PSK & not NO_POLICY_BINDING
+rule Admit:
+  let psk = h(<'psk', ~s, $r>)
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, $p), Pending(~M, ~c), In(senc(<$r, ek, who, ~c, sig>, h(<'request', ~s, $r>))),
+    Fr(~cs) ]
+  --[ Eq(verify(sig, <'possess', $r, ~c>, ek), true), Admits(~M, $r, ~s, ek), OpenAdmission(~s, $p), Spends(~M, ~c, ek), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p),
+    Out(<aenc(js, ek), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+#endif
+#ifdef NO_PSK
+rule Admit_Without_Psk:
+  let psk = 'none'
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, $p), Pending(~M, ~c), In(senc(<$r, ek, who, ~c, sig>, h(<'request', ~s, $r>))),
+    Fr(~cs) ]
+  --[ Eq(verify(sig, <'possess', $r, ~c>, ek), true), Admits(~M, $r, ~s, ek), OpenAdmission(~s, $p), Spends(~M, ~c, ek), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p),
+    Out(<aenc(js, ek), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+#endif
+#ifdef NO_POLICY_BINDING
+rule Admit_With_Policy_Beside:
+  let psk = h(<'psk', ~s, $r>)
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, $p), Pending(~M, ~c), In(senc(<$r, ek, who, ~c, sig>, h(<'request', ~s, $r>))),
+    Fr(~cs) ]
+  --[ Eq(verify(sig, <'possess', $r, ~c>, ek), true), Admits(~M, $r, ~s, ek), OpenAdmission(~s, $p), Spends(~M, ~c, ek), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p),
+    Out(<aenc(js, ek), senc($r, h(<'welcome', js, psk>)), $p>) ]
+#endif
+
+// Control: members add anyone, whatever the mark.
+#ifdef NO_REQUEST_TAG & not NO_PSK
+rule Admit_Whoever_Asks:
+  let psk = h(<'psk', ~s, $r>)
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, $p), In(<$r, ek>), Fr(~cs) ]
+  --[ Admits(~M, $r, ~s, ek), OpenAdmission(~s, $p), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p),
+    Out(<aenc(js, ek), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+#endif
+#ifdef NO_REQUEST_TAG & NO_PSK
+rule Admit_Whoever_Asks_Without_Psk:
+  let psk = 'none'
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, $p), In(<$r, ek>), Fr(~cs) ]
+  --[ Admits(~M, $r, ~s, ek), OpenAdmission(~s, $p), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p),
+    Out(<aenc(js, ek), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+#endif
+
+// Joining.
+
+#ifdef not NO_PSK & not NO_POLICY_BINDING
+rule Accept_Welcome:
+  let psk = h(<'psk', ~s, $r>)
+      es  = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ Asking(~J, $r, ~s, dk), In(<aenc(js, pk(dk)), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+  --[ Accepts(~J, $r, ~s, es, $p) ]->
+  [ !Holds(~J, $r, ~s, es, $p) ]
+#endif
+#ifdef NO_PSK
+rule Accept_Welcome_Without_Psk:
+  let psk = 'none'
+      es  = h(<'epoch', js, psk, $r, $p>)
+  in
+  [ Asking(~J, $r, ~s, dk), In(<aenc(js, pk(dk)), senc(<$r, $p>, h(<'welcome', js, psk>))>) ]
+  --[ Accepts(~J, $r, ~s, es, $p) ]->
+  [ !Holds(~J, $r, ~s, es, $p) ]
+#endif
+#ifdef NO_POLICY_BINDING
+rule Accept_Welcome_With_Policy_Beside:
+  let psk = h(<'psk', ~s, $r>)
+      es  = h(<'epoch', js, psk, $r>)
+  in
+  [ Asking(~J, $r, ~s, dk), In(<aenc(js, pk(dk)), senc($r, h(<'welcome', js, psk>)), $p>) ]
+  --[ Accepts(~J, $r, ~s, es, $p) ]->
+  [ !Holds(~J, $r, ~s, es, $p) ]
+#endif
+
+// Control: a joiner accepts a Welcome without the invitation.
+#ifdef NO_JOINER_CHECK
+rule Accept_Welcome_Without_Invite:
+  let es  = h(<'epoch', js, 'none', $r, $p>)
+  in
+  [ Asking(~J, $r, ~s, dk), In(<aenc(js, pk(dk)), senc(<$r, $p>, h(<'welcome', js, 'none'>))>) ]
+  --[ Accepts(~J, $r, ~s, es, $p) ]->
+  [ !Holds(~J, $r, ~s, es, $p) ]
+#endif
+
+// Speaking and removing.
+
+rule Speak:
+  [ !Holds(~M, $r, ~s, es, $p), Fr(~word) ]
+  --[ Said(~M, $r, ~s, es, ~word) ]->
+  [ Out(senc(~word, h(<'media', es>))) ]
+
+// A removed member turns hostile with the invitation and the media key of its epoch; the epoch
+// secret is only used in hashes with randomness it never sees. The same commit makes the room
+// require approval, which keeps it out unless a control says otherwise.
+#ifdef NO_APPROVAL
+rule Remove_Member_Leaving_The_Door_Open:
+  let new = h(<'next', es, ~cs>)
+  in
+  [ Member(~s, ~M, $r, es, $p), !Invite($r, ~s), Fr(~cs) ]
+  --[ Departed(~s, es), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p), !Left(~s), Out(h(<'media', es>)) ]
+#else
+rule Remove_Member:
+  let new = h(<'next', es, ~cs>)
+  in
+  [ Member(~s, ~M, $r, es, $p), !Invite($r, ~s), Fr(~cs) ]
+  --[ Departed(~s, es), Gated(~s), Made(~M, $r, ~s, new, 'approval') ]->
+  [ Member(~s, ~M, $r, new, 'approval'), !Holds(~M, $r, ~s, new, 'approval'), !Left(~s),
+    Out(h(<'media', es>)) ]
+#endif
+
+// A member drops out (closed tab, reload, lost network), is removed and may turn hostile. The
+// invitation stays, and `Leak_Invite` already covers it reaching the adversary. The member also
+// has the media key of its epoch. Who remains in a group is not modelled.
+rule Somebody_Drops_Out:
+  [ !Holds(~M, $r, ~s, es, $p) ]
+  --[ Dropped(~s, es) ]->
+  [ Out(h(<'media', es>)) ]
+
+// (The rules below read the invitation from the fact only its creation produces, so the prover sees
+// its origin through any number of commits.) A commit that admits nobody and keeps the invitation:
+// removal of departed members, or a key update. The next epoch follows from the last and from
+// randomness only members see, with no pre-shared key.
+rule Move_On:
+  let new = h(<'next', es, ~cs>)
+  in
+  [ Member(~s, ~M, $r, es, $p), !Invite($r, ~s), Fr(~cs) ]
+  --[ MovedOn(), Made(~M, $r, ~s, new, $p) ]->
+  [ Member(~s, ~M, $r, new, $p), !Holds(~M, $r, ~s, new, $p) ]
+
+// What the removed member still holds. A separate rule, reading the invitation from the fact only
+// its creation produces, so the prover sees its origin.
+rule Removed_Member_Has_The_Invitation:
+  [ !Left(~s), !Invite($r, ~s) ]
+  -->
+  [ Out(~s) ]
+
+// In a room that requires approval a member admits a knocker after seeing the request. The human
+// chooses, so the adversary's request may be approved; the lemmas name this case. The approval does
+// not depend on the epoch; only the admission below needs the room to require it.
+rule Approve:
+  [ !Admitter(~M), !Invite($r, ~s), In(senc(<$r, ek, who, c, sig>, h(<'request', ~s, $r>))) ]
+  --[ Approves(~M, ek) ]->
+  [ !Approved(~M, ek) ]
+
+rule Admit_Approved:
+  let psk = h(<'psk', ~s, $r>)
+      js  = h(<'joiner', es, ~cs>)
+      new = h(<'epoch', js, psk, $r, 'approval'>)
+  in
+  [ !Invite($r, ~s), Member(~s, ~M, $r, es, 'approval'), Pending(~M, ~c), !Approved(~M, ek),
+    In(senc(<$r, ek, who, ~c, sig>, h(<'request', ~s, $r>))), Fr(~cs) ]
+  --[ Eq(verify(sig, <'possess', $r, ~c>, ek), true), Admits(~M, $r, ~s, ek), Spends(~M, ~c, ek), Made(~M, $r, ~s, new, 'approval') ]->
+  [ Member(~s, ~M, $r, new, 'approval'), !Holds(~M, $r, ~s, new, 'approval'),
+    Out(<aenc(js, ek), senc(<$r, 'approval'>, h(<'welcome', js, psk>))>) ]
+
+// Helpers, in the order the proofs build on each other.
+
+// Every invitation a member uses was created as one.
+lemma members_work_with_made_invitations:
+  "All M r s es p #i. Made(M, r, s, es, p)@i ==> Ex #j. InviteMade(s)@j & (#j < #i | #j = #i)"
+
+// Until the adversary knows an invitation, it has not leaked and no holder was removed.
+lemma an_invitation_stays_secret [reuse]:
+  "All s #i #j. InviteMade(s)@i & K(s)@j
+     ==> (Ex #l. Leaked(s)@l & #l < #j) | (Ex e #d. Departed(s, e)@d & #d < #j)"
+
+// Required properties.
+
+// After a removal nobody is added without a member approving that request, including the removed
+// one, who still holds the invitation. False in the control without approval.
+lemma after_a_removal_nobody_is_added_without_approval [reuse]:
+  "All M r s ek e #d #a. Departed(s, e)@d & Admits(M, r, s, ek)@a & #d < #a
+     ==> Ex #q. Approves(M, ek)@q & #q < #a"
+
+// Members never add a stranger on a request alone, even after a removal.
+lemma whoever_is_added_held_the_invitation [reuse]:
+  "All M r s ek #i. Admits(M, r, s, ek)@i
+     ==> (Ex J #j. Asked(J, r, s, ek)@j & #j < #i) | (Ex #l. Leaked(s)@l & #l < #i)
+       | (Ex #q. Approves(M, ek)@q & #q < #i)"
+
+// A newcomer's private key never leaves it.
+lemma a_newcomers_own_key_stays_with_it [reuse]:
+  "All J r s dk #i #k. Asked(J, r, s, pk(dk))@i & K(dk)@k ==> F"
+
+// The secret of a real epoch reaches the adversary only by a leak; a removed member gets the media
+// key of its epoch and nothing later.
+lemma the_secret_of_a_real_epoch_stays_in_the_room [reuse, use_induction]:
+  "All M r s es p #i #k. Made(M, r, s, es, p)@i & KU(es)@k
+     ==> (Ex #l. Leaked(s)@l & #l < #i)
+       | (Ex ek #q. Approves(M, ek)@q & not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+
+// A joiner is never led into a room made by the server or anyone without the invitation, and sees
+// the policy the admitting member set.
+lemma a_joiner_is_in_a_real_room_with_its_real_policy [reuse]:
+  "All J r s es p #i. Accepts(J, r, s, es, p)@i
+     ==> (Ex M #j. Made(M, r, s, es, p)@j & #j < #i)
+       | (Ex #l. Leaked(s)@l)
+       | (Ex e #d. Departed(s, e)@d)"
+
+// An epoch belongs to one invitation.
+lemma an_epoch_belongs_to_one_invitation [reuse]:
+  "All M N r q s t es p o #i #j. Made(M, r, s, es, p)@i & Made(N, q, t, es, o)@j ==> s = t"
+
+// A media key is known only with its epoch secret, or carried out by a departed member.
+lemma a_media_key_comes_from_its_epoch_or_from_one_who_left [reuse]:
+  "All es #k. KU(h(<'media', es>))@k
+     ==> (Ex s #d. Departed(s, es)@d) | (Ex s #d. Dropped(s, es)@d) | (Ex #x. KU(es)@x & #x < #k)"
+
+// The media key of a real epoch leaves the room only by a leak or with a former member.
+lemma a_media_key_leaves_the_room_only_with_a_removed_member [reuse]:
+  "All M r s es p #i #k. Made(M, r, s, es, p)@i & KU(h(<'media', es>))@k
+     ==> (Ex #l. Leaked(s)@l & #l < #i) | (Ex #d. Departed(s, es)@d) | (Ex #d. Dropped(s, es)@d)
+       | (Ex ek #q. Approves(M, ek)@q & not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+
+#ifdef NO_REQUEST_TAG
+// Without the mark the epoch secret helpers above are false. These weaker ones are what the key
+// schedule alone guarantees (formal/check.sh proves them in that configuration).
+lemma without_the_mark_an_epoch_secret_still_needs_the_invitation [reuse, use_induction]:
+  "All M r s es p #i #k. Made(M, r, s, es, p)@i & K(es)@k
+     ==> (Ex x #l. Leaked(x)@l) | (Ex x e #d. Departed(x, e)@d)"
+
+lemma without_the_mark_a_media_key_still_needs_the_invitation [reuse]:
+  "All M r s es p #i #k. Made(M, r, s, es, p)@i & KU(h(<'media', es>))@k
+     ==> (Ex x #l. Leaked(x)@l) | (Ex x e #d. Departed(x, e)@d) | (Ex x #d. Dropped(x, es)@d)"
+#endif
+
+// Speech in a real room stays secret if the link leaks later: only a leak before the epoch, or a
+// removed member of that epoch, counts.
+lemma a_link_that_leaks_later_opens_nothing_already_said [reuse]:
+  "All M r s es w N p #i #j #m. Said(M, r, s, es, w)@i & K(w)@j & Made(N, r, s, es, p)@m
+     ==> (Ex #l. Leaked(s)@l & #l < #m) | (Ex #d. Departed(s, es)@d) | (Ex #d. Dropped(s, es)@d)
+       | (Ex ek #q. Approves(N, ek)@q & not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+
+lemma whoever_speaks_is_in_an_epoch_that_was_made_or_accepted [reuse]:
+  "All M r s es w #i. Said(M, r, s, es, w)@i
+     ==> (Ex N p #m. Made(N, r, s, es, p)@m & #m < #i) | (Ex p #a. Accepts(M, r, s, es, p)@a & #a < #i)"
+
+// The main property: the server does not learn what is said. The exceptions are explicit: a leaked
+// invitation; a removed member of that epoch; a removed member making up a room for another holder
+// of the invitation; or a member approving a key no honest newcomer made.
+lemma what_is_said_stays_in_the_room:
+  "All M r s es w #i #j. Said(M, r, s, es, w)@i & K(w)@j
+     ==> (Ex #l. Leaked(s)@l)
+       | (Ex #d. Departed(s, es)@d)
+       | (Ex #d. Dropped(s, es)@d)
+       | ((Ex e #d. Departed(s, e)@d) & not (Ex M2 p #m. Made(M2, r, s, es, p)@m))
+       | (Ex N ek #q. Approves(N, ek)@q & not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+
+// The weakest form: without leaks or removals the server reads nothing of a real room. The earlier
+// design fails it.
+lemma with_no_leak_and_no_removal_a_real_room_is_closed:
+  "All M r s es w N p #i #j #m. Said(M, r, s, es, w)@i & K(w)@j & Made(N, r, s, es, p)@m
+     ==> (Ex x #l. Leaked(x)@l) | (Ex x e #d. Departed(x, e)@d) | (Ex x #d. Dropped(x, es)@d)"
+
+#ifdef not NO_REQUEST_TAG
+// Every admission answers a challenge the admitting member issued before the newcomer asked,
+// and no key is added twice.
+lemma an_admission_answers_a_request_made_for_it [reuse]:
+  "All M r s ek #i. Admits(M, r, s, ek)@i
+     ==> (Ex c #a #q. Challenged(M, c)@a & Answers(ek, c)@q & Spends(M, c, ek)@i & #a < #q & #q < #i)
+       | (Ex #l. Leaked(s)@l & #l < #i)
+       | (Ex #p. Approves(M, ek)@p & not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+
+lemma a_request_admits_once:
+  "All M N r q s t ek #i #j. Admits(M, r, s, ek)@i & Admits(N, q, t, ek)@j
+     ==> #i = #j | (Ex #l. Leaked(s)@l) | (Ex #l. Leaked(t)@l)
+       | (not (Ex J2 r2 s2 #j2. Asked(J2, r2, s2, ek)@j2))"
+#endif
+
+// The newcomer's name reaches the server only with the invitation. False in the control that sends
+// it beside the sealed request.
+lemma who_asks_stays_unknown_to_the_server:
+  "All name s #i #j. Gives_Name(name, s)@i & K(name)@j
+     ==> (Ex #l. Leaked(s)@l) | (Ex e #d. Departed(s, e)@d)"
+
+// A limit the model must find: an invitation holder can make up a room for a joiner. Only identity
+// checks prevent it.
+lemma a_leaked_invitation_lets_a_stranger_fake_the_room:
+  exists-trace
+  "Ex J r s es p #i #l. Accepts(J, r, s, es, p)@i & Leaked(s)@l
+     & not (Ex M #j. Made(M, r, s, es, p)@j)"
+
+// Without these the universal lemmas could hold vacuously. A search for one example needs no
+// helpers and is slowed by them.
+lemma a_joiner_gets_in_and_hears_the_room
+  [hide_lemma=members_work_with_made_invitations,
+  hide_lemma=an_invitation_stays_secret,
+  hide_lemma=after_a_removal_nobody_is_added_without_approval,
+  hide_lemma=whoever_is_added_held_the_invitation,
+  hide_lemma=the_secret_of_a_real_epoch_stays_in_the_room,
+  hide_lemma=a_joiner_is_in_a_real_room_with_its_real_policy,
+  hide_lemma=an_epoch_belongs_to_one_invitation,
+  hide_lemma=a_media_key_leaves_the_room_only_with_a_removed_member,
+  hide_lemma=a_link_that_leaks_later_opens_nothing_already_said,
+  hide_lemma=whoever_speaks_is_in_an_epoch_that_was_made_or_accepted]:
+  exists-trace
+  "Ex J M r s es p w #i #j #k.
+     Made(M, r, s, es, p)@i & Accepts(J, r, s, es, p)@j & Said(M, r, s, es, w)@k
+     & #i < #j & not (J = M)
+     & not (Ex s2 #x. Leaked(s2)@x) & not (Ex s2 e2 #y. Departed(s2, e2)@y)"
+
+// The cost of keeping the invitation, which the model must find: a member that dropped out returns
+// with its link until excluded.
+lemma who_dropped_out_gets_back_in_with_the_same_link
+  [hide_lemma=members_work_with_made_invitations,
+  hide_lemma=an_invitation_stays_secret,
+  hide_lemma=after_a_removal_nobody_is_added_without_approval,
+  hide_lemma=whoever_is_added_held_the_invitation,
+  hide_lemma=the_secret_of_a_real_epoch_stays_in_the_room,
+  hide_lemma=a_joiner_is_in_a_real_room_with_its_real_policy,
+  hide_lemma=an_epoch_belongs_to_one_invitation,
+  hide_lemma=a_media_key_leaves_the_room_only_with_a_removed_member,
+  hide_lemma=a_link_that_leaks_later_opens_nothing_already_said,
+  hide_lemma=whoever_speaks_is_in_an_epoch_that_was_made_or_accepted]:
+  exists-trace
+  "Ex M r s es J #d #l #a.
+     Dropped(s, es)@d & Leaked(s)@l & Admits(M, r, s, J)@a & #d < #a
+     & not (Ex x e #y. Departed(x, e)@y)"
+
+// After a removal the room still works: an approved newcomer gets in and hears.
+lemma an_approved_newcomer_gets_in_after_a_removal
+  [hide_lemma=an_admission_answers_a_request_made_for_it,
+  hide_lemma=a_media_key_comes_from_its_epoch_or_from_one_who_left,
+  hide_lemma=a_newcomers_own_key_stays_with_it,
+  hide_lemma=members_work_with_made_invitations,
+  hide_lemma=an_invitation_stays_secret,
+  hide_lemma=after_a_removal_nobody_is_added_without_approval,
+  hide_lemma=whoever_is_added_held_the_invitation,
+  hide_lemma=the_secret_of_a_real_epoch_stays_in_the_room,
+  hide_lemma=a_joiner_is_in_a_real_room_with_its_real_policy,
+  hide_lemma=an_epoch_belongs_to_one_invitation,
+  hide_lemma=a_media_key_leaves_the_room_only_with_a_removed_member,
+  hide_lemma=a_link_that_leaks_later_opens_nothing_already_said,
+  hide_lemma=whoever_speaks_is_in_an_epoch_that_was_made_or_accepted]:
+  exists-trace
+  "Ex M J r s p old es ek #c #d #x #q #m #a.
+     InviteMade(s)@c & Made(M, r, s, old, p)@c & Departed(s, old)@d
+     & Asked(J, r, s, ek)@x & Approves(M, ek)@q & Admits(M, r, s, ek)@m
+     & Accepts(J, r, s, es, 'approval')@a & #d < #m
+     & not (Ex #t. MovedOn()@t) & not (Ex y z #o. OpenAdmission(y, z)@o)
+     & not (Ex y #l. Leaked(y)@l)
+     & (All y e #f. Departed(y, e)@f ==> #f = #d)
+     & (All N r2 y k2 #n. Admits(N, r2, y, k2)@n ==> #n = #m)"
+
+end

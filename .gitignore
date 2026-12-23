@@ -1,0 +1,27 @@
+# Build output
+/target/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/corpus/
+/control/_build/
+/control/deps/
+/apps/web/node_modules/
+/apps/web/.svelte-kit/
+/apps/web/build/
+# Local state
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+# Key material never belongs in the tree
+*.pem
+*.key
+*.p12
+*.pfx
+/private/
+/mutants.out*/
+# The founder keys of an installation (deploy/founder-key.sh).
+deploy/founders/
+
+.export-marker

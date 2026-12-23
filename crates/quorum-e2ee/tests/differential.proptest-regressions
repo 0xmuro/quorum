@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b9d01618fd744285274470951f89704af182ba10a89555d6b2e002e946e293bd # shrinks to suite = AesGcm128Sha256, kid = 0, counter = 1, base = [0], metadata = [], plaintext = []
+cc 57d801915635c0d0326a6d4a2bcefa5d4bdab4d6f6fa4191b5abfa625e2b49b6 # shrinks to suite = AesGcm128Sha256, kid = 0, counter = 1, base = [0], metadata = [], plaintext = [62, 172, 204, 194, 233, 145, 148, 119, 171, 185, 33, 251, 59, 68, 24, 208, 82, 190, 72, 91, 168, 193, 79, 194, 10, 140, 206, 246, 6, 231, 212, 64, 95, 0, 40, 111, 241, 162, 186, 201, 160, 201, 238, 129, 42, 171, 92, 100, 126, 18, 12, 50, 199, 2, 83, 59, 148, 76, 56, 205, 173, 255, 181, 43, 42, 190, 145, 232, 221, 69, 226, 45, 80, 184, 29, 31, 212, 253, 251, 193, 88, 231, 67, 179, 234, 152, 153, 211, 53, 68, 176, 85, 13, 102, 140, 17, 242, 219, 237, 197, 196, 85, 242, 188, 244, 176, 9, 193, 114, 5, 100, 132, 239, 145]

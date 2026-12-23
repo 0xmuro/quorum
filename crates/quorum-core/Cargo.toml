@@ -1,0 +1,17 @@
+[package]
+name = "quorum-core"
+description = "The client engine as a sans-IO state machine: no sockets, no clock, no threads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quorum-proto.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

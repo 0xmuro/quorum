@@ -1,0 +1,11 @@
+# Size budgets in bytes. Format: `name max_bytes`. Raise a line only in the same change that
+# explains what grew and why it is worth it, with numbers before and after.
+#
+# quorum-wasm is the page's module; quorum-wasm-room is the room worker's (MLS and SFrame).
+# Budgets are 12 to 25 % above what was measured.
+quorum-wasm.raw 245000
+quorum-wasm.gzip 75000
+quorum-edge.x86_64-unknown-linux-gnu 1700000
+quorum-edge.aarch64-apple-darwin 1450000
+quorum-wasm-room.raw 2920000
+quorum-wasm-room.gzip 740000

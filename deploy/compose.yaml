@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# A self-hosted Quorum on one Linux host. Run it through deploy/install.sh, which
+# writes the deploy/.env the values below come from. Everything is on the network of the host:
+# only Caddy (80, 443), the media of the relay (UDP) and TURN (3478) listen on public addresses.
+# Each service is given its own secrets and no others.
+name: quorum
+
+x-closed: &closed
+  network_mode: host
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  caddy:
+    <<: *closed
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Root with this one capability: no-new-privileges takes the capability of the binary away from
+    # any other user.
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      QUORUM_SITE: ${QUORUM_SITE}
+      QUORUM_BIND: ${QUORUM_BIND-}
+      QUORUM_RELAY_ID: ${QUORUM_RELAY_ID}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: [/tmp]
+
+  edge:
+    <<: *closed
+    build: { context: .., dockerfile: deploy/Dockerfile, target: edge }
+    image: quorum-edge:local
+    healthcheck: &tcp
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  control:
+    <<: *closed
+    build: { context: .., dockerfile: deploy/Dockerfile, target: control }
+    image: quorum-control:local
+    environment:
+      PHX_HOST: ${QUORUM_SITE}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      QUORUM_RELAYS: ${QUORUM_RELAY_ID}@127.0.0.1:8480
+      QUORUM_TICKET_SECRET: ${QUORUM_TICKET_SECRET}
+      QUORUM_TICKET_KEY_ID: "1"
+      QUORUM_TURN_SECRET: ${QUORUM_TURN_SECRET}
+      QUORUM_TURN_URLS: stun:${QUORUM_SITE}:3478,turn:${QUORUM_SITE}:3478?transport=udp,turn:${QUORUM_SITE}:3478?transport=tcp
+      # Who may open a room: the hashes deploy/founder-key.sh keeps.
+      QUORUM_FOUNDER_KEYS_FILE: /etc/quorum/keys
+    # The directory and not the file, so that a key added or taken back is seen without a restart.
+    volumes:
+      - ./founders:/etc/quorum:ro
+    tmpfs: ["/tmp:uid=10001,gid=10001"]
+    healthcheck:
+      <<: *tcp
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/4000 && printf "GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && head -n1 <&3 | grep -q " 200 "'
+
+  relay:
+    <<: *closed
+    build: { context: .., dockerfile: deploy/Dockerfile, target: relay }
+    image: quorum-relay:local
+    environment:
+      QUORUM_RELAY_ID: ${QUORUM_RELAY_ID}
+      QUORUM_RELAY_KEYS: "1:${QUORUM_RELAY_KEY}"
+      QUORUM_RELAY_ANNOUNCE: ${QUORUM_ADDRESS}
+      QUORUM_RELAY_SHARDS: ${QUORUM_RELAY_SHARDS}
+      QUORUM_RELAY_TRUST_PROXY: "1"
+    healthcheck:
+      <<: *tcp
+      test: [CMD, bash, -c, "exec 3<>/dev/tcp/127.0.0.1/8480"]
+
+  # The same server, image and limits as deploy/turn.sh: change them together.
+  turn:
+    <<: *closed
+    image: ghcr.io/processone/eturnal@sha256:88258657ba5e82bd52e58ad3735899ee1b4bddcec08a33aa73dee1671eb2c949
+    entrypoint: [/sbin/tini, --, /bin/sh, /opt/eturnal/start.sh]
+    environment:
+      ETURNAL_SECRET: ${QUORUM_TURN_SECRET}
+      TURN_ADDRESS: ${QUORUM_ADDRESS}
+      STUN_SERVICE: "false"
+    volumes:
+      - ./eturnal.yml:/opt/eturnal/template.yml:ro
+      - ./turn-start.sh:/opt/eturnal/start.sh:ro
+    tmpfs: ["/opt/eturnal/run:uid=9000,gid=9000"]
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,145 @@
+[workspace]
+members = [
+    "crates/quorum-core",
+    "crates/quorum-crypto",
+    "crates/quorum-e2ee",
+    "crates/quorum-invite",
+    "crates/quorum-edge",
+    "crates/quorum-mls",
+    "crates/quorum-proto",
+    "crates/quorum-relay",
+    "crates/quorum-room",
+    "crates/quorum-test-alloc",
+    "crates/quorum-wasm",
+    "crates/quorum-wasm-room",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+# Minimum supported Rust. Raise it only when code or a dependency needs it, and say which.
+# scripts/msrv-check.sh builds with exactly this version; rust-toolchain.toml names the same.
+rust-version = "1.100.1"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+quorum-core = { path = "crates/quorum-core" }
+quorum-e2ee = { path = "crates/quorum-e2ee" }
+quorum-invite = { path = "crates/quorum-invite" }
+quorum-mls = { path = "crates/quorum-mls" }
+quorum-proto = { path = "crates/quorum-proto" }
+quorum-room = { path = "crates/quorum-room" }
+quorum-test-alloc = { path = "crates/quorum-test-alloc" }
+
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "zeroize"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+# Second implementation of delivery signatures, for tests only.
+ed25519-dalek = { version = "3.0.0", default-features = false }
+# Ed25519 of delivery keys, the same implementation the MLS provider uses.
+libcrux-ed25519 = "=0.0.11"
+# Constant time, as it decodes secrets from invitation links.
+base64ct = { version = "1.8.3", default-features = false, features = ["alloc"] }
+# Constant-time comparison; `subtle` leaks on some processors.
+constant_time_eq = { version = "0.6.2", default-features = false }
+divan = "0.1.21"
+hkdf = { version = "0.13.0", default-features = false }
+# Post-quantum primitives in two implementations compared in tests: libcrux, as used by OpenMLS, and
+# RustCrypto.
+libcrux-kem = "=0.0.11"
+libcrux-ml-dsa = "=0.0.12"
+libcrux-ml-kem = "=0.0.12"
+ml-dsa = "0.1.2"
+ml-kem = "0.3.4"
+# MLS (RFC 9420). A pre-release pinned exactly: candidates may change the API and provisional
+# post-quantum code points.
+openmls = { version = "=0.10.0-rc.1", default-features = false, features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_basic_credential = { version = "=0.7.0-rc.1", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_libcrux_crypto = { version = "=0.5.0-rc.1", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = "=0.7.0-rc.1"
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+serde_json = "1"
+# Relay library, pinned exactly as each 0.x release may break the API. Default features would pull
+# in an example web server.
+str0m = { version = "=0.26.0", default-features = false, features = ["rust-crypto"] }
+sframe = { version = "2.1.0", default-features = false, features = ["rust-crypto"] }
+sha2 = { version = "0.11.3", default-features = false }
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", default-features = false, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["fs", "set-header"] }
+wasm-bindgen = "0.2.130"
+x-wing = { version = "0.1.1", default-features = false }
+zeroize = { version = "1.9.2", default-features = false, features = ["alloc"] }
+
+# The gate turns warnings into errors. `unsafe_code` is forbidden; a crate that needs it sets its
+# own `[lints]` with a reason.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "warn"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "warn"
+await_holding_lock = "warn"
+await_holding_refcell_ref = "warn"
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+dbg_macro = "warn"
+expect_used = "warn"
+indexing_slicing = "warn"
+inline_always = "warn"
+large_futures = "warn"
+let_underscore_future = "warn"
+let_underscore_must_use = "warn"
+multiple_unsafe_ops_per_block = "warn"
+panic = "warn"
+redundant_clone = "warn"
+string_slice = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+unimplemented = "warn"
+unwrap_used = "deny"
+
+# Line tables suffice for test backtraces and keep binaries small.
+[profile.dev]
+debug = "line-tables-only"
+
+# Overflow checks stay on in release, so a wrong length computed from network bytes panics instead
+# of wrapping. `panic = "abort"` is not set.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+overflow-checks = true
+
+# The room worker module is built for size except the per-frame code: 2.6 MB against 3.6 MB with
+# `release`, at the same sealing speed within noise.
+[profile.room]
+inherits = "release"
+opt-level = "z"
+
+[profile.room.package.aes]
+opt-level = 3
+
+[profile.room.package.aes-gcm]
+opt-level = 3
+
+[profile.room.package.ctr]
+opt-level = 3
+
+[profile.room.package.ghash]
+opt-level = 3
+
+[profile.room.package.polyval]
+opt-level = 3
+
+[profile.room.package.quorum-e2ee]
+opt-level = 3
+
+[profile.room.package.universal-hash]
+opt-level = 3

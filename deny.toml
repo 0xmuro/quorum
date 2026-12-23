@@ -1,0 +1,37 @@
+# cargo-deny: `cargo deny --locked --all-features check`. An `ignore` entry needs maintainer
+# approval, a reason and a removal condition.
+
+[advisories]
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+ignore = [
+    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 is unmaintained (not a vulnerability). A build-time macro helper, only via libcrux -> hax-lib-macros 0.3.7. Remove when libcrux drops it." },
+]
+
+[licenses]
+# Dependency licence policy; the project is AGPL-3.0-only. All listed licences are compatible with
+# it; GPL-2.0-only and field-of-use or no-network-service restrictions are not.
+private = { ignore = true }
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

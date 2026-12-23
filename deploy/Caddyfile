@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# TLS terminator of Quorum, the only public listener: quorum-edge and the control plane serve plain
+# HTTP on loopback. Another terminator must keep what this file does: TLS 1.3, the two secret
+# headers kept out of logs and no path to the other services.
+#
+# Environment settings: QUORUM_SITE              public name; ACME issues its certificate (default:
+# localhost, with
+#                            Caddy's own CA)
+# QUORUM_BIND              listen address (default: all) QUORUM_HTTP_PORT         redirect port
+# (default 80)         QUORUM_HTTPS_PORT   (default 443) QUORUM_WEB_UPSTREAM      quorum-edge
+# (default 127.0.0.1:8080) QUORUM_CONTROL_UPSTREAM  control plane (default 127.0.0.1:4000)
+# QUORUM_ACCESS_LOG        access log target: `stderr`, `file /path`, ... (default: none)
+#
+# For own certificates instead of ACME add `tls /path/cert.pem /path/key.pem` to the site block, or
+# `tls internal` for Caddy's CA on a LAN name.
+{
+	http_port {$QUORUM_HTTP_PORT:80}
+	https_port {$QUORUM_HTTPS_PORT:443}
+	# The server does not change the host's trusted roots.
+	skip_install_trust
+	# The admin endpoint would let any local user reconfigure the terminator.
+	admin off
+	default_bind {$QUORUM_BIND:""}
+	# HTTP/3 would listen on UDP 443, which no deployment needs.
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$QUORUM_SITE:localhost} {
+	# Room access travels in `Sec-WebSocket-Protocol` (sockets) and `Authorization` (Welcomes). Caddy
+	# redacts `Authorization` but not the former, whose log key is spelled `Sec-Websocket-Protocol`; a
+	# filter with the header's own spelling removes nothing. No log without QUORUM_ACCESS_LOG.
+	log {
+		output {$QUORUM_ACCESS_LOG:discard}
+		format filter {
+			wrap json
+			request>headers>Sec-Websocket-Protocol delete
+			request>headers>Authorization delete
+		}
+	}
+
+	encode zstd gzip
+
+	# Signalling and Welcomes go to the control plane. It enforces the 64 MiB Welcome limit exactly
+	# (spec/limits.txt, max_welcome_bytes); this only stops plainly oversized bodies.
+	@control path /socket /socket/* /rooms/*
+	handle @control {
+		request_body {
+			max_size 66MiB
+		}
+		reverse_proxy {$QUORUM_CONTROL_UPSTREAM:127.0.0.1:4000}
+	}
+
+	# Relay join: `POST /relay/<relay>/join` with the offer as body and the ticket in `Authorization:
+	# Quorum-Ticket`; the relay serves `/join`. It listens on loopback and takes the address from the
+	# last `X-Forwarded-For` entry (QUORUM_RELAY_TRUST_PROXY=1), set by Caddy; only its media ports
+	# face the network. Several relays (QUORUM_RELAYS) need one block each. Only the join path is
+	# proxied, not the relay's `/metrics`.
+	@relay path /relay/{$QUORUM_RELAY_ID}/join
+	handle @relay {
+		request_body {
+			max_size 100KiB
+		}
+		rewrite * /join
+		reverse_proxy {$QUORUM_RELAY_UPSTREAM:127.0.0.1:8480}
+	}
+
+	handle {
+		reverse_proxy {$QUORUM_WEB_UPSTREAM:127.0.0.1:8080}
+	}
+}

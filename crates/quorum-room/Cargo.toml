@@ -1,0 +1,29 @@
+[package]
+name = "quorum-room"
+description = "A member's stay in a room as a sans-IO machine over MLS"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+openmls.workspace = true
+openmls_traits.workspace = true
+quorum-core.workspace = true
+quorum-e2ee.workspace = true
+quorum-invite.workspace = true
+quorum-mls.workspace = true
+quorum-proto.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+openmls = { workspace = true, features = ["libcrux-provider"] }
+# The test server verifies signatures with a different implementation.
+ed25519-dalek.workspace = true
+openmls_libcrux_crypto.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

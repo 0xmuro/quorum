@@ -1,0 +1,112 @@
+{
+  "comment": "The invitation link. fragment = base64url without padding of 0x01 | access(16) | secret(32); room = first 16 bytes of SHA-256('quorum room v1' | access). Closed room: 0x02 | access | secret | organizer(32), room = SHA-256('quorum room v2' | access | organizer), and the pass is access | organizer (the field `access`). Read by quorum-invite (whole) and control/ (access to room). Computed with Python's hashlib and base64, a third implementation.",
+  "accepted": [
+    {
+      "fragment": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "access": "AAAAAAAAAAAAAAAAAAAAAA",
+      "room": "fc55b5d04caf3fff8330e7dd5272b24b"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgw",
+      "access": "AAECAwQFBgcICQoLDA0ODw",
+      "room": "029b2d643f5b147ee86f9a894c9a59b5"
+    },
+    {
+      "fragment": "Af_____________________-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_g",
+      "access": "_____________________w",
+      "room": "80e48b5d6b2ccfdb4fe228ecb6aee17b"
+    },
+    {
+      "fragment": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "access": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "room": "63ff59671dbcf8f8d716d1a1fd1b1a4e",
+      "host_message": "71756f72756d20686f737420763163ff59671dbcf8f8d716d1a1fd1b1a4e"
+    },
+    {
+      "fragment": "AgABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg8jJysvMzc7P0NHS09TV1tfY2drb3N3e3-Dh4uPk5ebn",
+      "access": "AAECAwQFBgcICQoLDA0OD8jJysvMzc7P0NHS09TV1tfY2drb3N3e3-Dh4uPk5ebn",
+      "room": "6923ffb36d0282924a0fbb8ad3952aa1",
+      "host_message": "71756f72756d20686f73742076316923ffb36d0282924a0fbb8ad3952aa1"
+    }
+  ],
+  "refused": [
+    {
+      "fragment": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "malformed"
+    },
+    {
+      "fragment": "",
+      "why": "empty"
+    },
+    {
+      "fragment": "#",
+      "why": "empty"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCg",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgwA",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gI",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgw=",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQ+HCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgw",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQ HCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgw",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgx",
+      "why": "malformed"
+    },
+    {
+      "fragment": "##AQABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gIGCgw",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "malformed"
+    },
+    {
+      "fragment": "AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "unknown_version"
+    },
+    {
+      "fragment": "AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "unknown_version"
+    },
+    {
+      "fragment": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "why": "unknown_version"
+    }
+  ],
+  "access_refused": [
+    "",
+    "AAECAwQFBgcICQoLDA0OD",
+    "AAECAwQFBgcICQoLDA0ODwA",
+    "AAECAwQFBgcICQoLDA0ODw==",
+    "AAECAwQFBgcICQoLDA0ODB",
+    "AAECA+QFBgcICQoLDA0ODw",
+    "AAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  ]
+}

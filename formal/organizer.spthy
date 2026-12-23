@@ -1,0 +1,115 @@
+theory QuorumOrganizer
+begin
+
+/*
+ SPDX-License-Identifier: AGPL-3.0-only
+
+ Who hosts a closed room. Its link carries the organizer's public key beside the
+ invitation secret, and the room at the server follows from that key too. The adversary is the
+ network, the server and anyone who has the link, one who was put out included: all but the
+ organizer's private key. Who is let in is the subject of admission.spthy, where one member admits.
+
+ MLS is reduced to what a newcomer checks: the Welcome gives it the secret of an epoch that mixes in
+ the invitation, and is signed with the signing key of whoever made it.
+
+ Run:     tamarin-prover --prove formal/organizer.spthy
+ Controls (each MUST make a lemma fail):
+   -D=NO_WELCOME_CHECK  a newcomer takes a Welcome signed by anyone
+   -D=NO_CLAIM_CHECK        the service lets anyone take a free closed room
+   -D=PROOF_ON_THE_NETWORK  the organizer's proof can be seen on its way: it is the same every
+                            time, so only the connection (TLS) keeps it from being used again
+*/
+
+builtins: signing, asymmetric-encryption, hashing
+
+rule Create_Closed_Room:
+  [ Fr(~ok), Fr(~s) ]
+  --[ Closed(pk(~ok), ~s) ]->
+  [ !Organizer(~ok, ~s), !Link(pk(~ok), ~s), !Room(pk(~ok)), Out(pk(~ok)) ]
+
+// The link is given to people, any of whom may turn against the room.
+rule The_Link_Gets_Out:
+  [ !Link(okp, ~s) ]
+  --[ LinkOut(~s) ]->
+  [ Out(~s) ]
+
+rule The_Organizer_Key_Is_Stolen:
+  [ !Organizer(~ok, ~s) ]
+  --[ Stolen(pk(~ok)) ]->
+  [ Out(~ok) ]
+
+// The Welcome.
+
+rule The_Organizer_Welcomes:
+  let es = h(<'epoch', ~js, h(<'psk', ~s>)>)
+      welcome = <aenc(~js, ek), h(<'confirm', es>)>
+  in
+  [ !Organizer(~ok, ~s), In(ek), Fr(~js) ]
+  --[ Made(pk(~ok), es) ]->
+  [ Out(<welcome, sign(welcome, ~ok)>) ]
+
+rule A_Newcomer_Asks:
+  [ !Link(okp, ~s), Fr(~dk) ]
+  -->
+  [ Joining(okp, ~s, ~dk), Out(pk(~dk)) ]
+
+rule A_Newcomer_Accepts:
+  let es = h(<'epoch', js, h(<'psk', ~s>)>)
+      welcome = <aenc(js, pk(dk)), h(<'confirm', es>)>
+  in
+  [ Joining(okp, ~s, dk), In(<welcome, sig>) ]
+  --[ Accepts(okp, es), SignedByOrganizer(verify(sig, welcome, okp), true) ]->
+  [ ]
+
+#ifdef not NO_WELCOME_CHECK
+restriction a_welcome_is_signed_by_the_key_in_the_link:
+  "All x y #i. SignedByOrganizer(x, y)@i ==> x = y"
+#endif
+
+lemma a_newcomer_to_a_closed_link_is_in_the_organizers_group:
+  "All okp es #i. Accepts(okp, es)@i ==> (Ex #m. Made(okp, es)@m) | (Ex #k. Stolen(okp)@k)"
+
+lemma a_newcomer_gets_in:
+  exists-trace
+  "Ex okp es #m #i. Made(okp, es)@m & Accepts(okp, es)@i & not (Ex #k. Stolen(okp)@k)"
+
+// The service.
+
+// The organizer proves itself over its own TLS connection and takes the room with its group's
+// delivery key.
+rule The_Organizer_Connects:
+  let proof = sign(<'host', pk(~ok)>, ~ok)
+  in
+  [ !Organizer(~ok, ~s), Fr(~dkey) ]
+  --[ OrganizerClaim(pk(~ok), pk(~dkey)) ]->
+  [ Connection(proof, pk(~dkey)), !Sent(proof) ]
+
+#ifdef PROOF_ON_THE_NETWORK
+rule The_Proof_Is_Seen:
+  [ !Sent(proof) ] --> [ Out(proof) ]
+#endif
+
+// Others can show only what they know.
+rule Anyone_Connects:
+  [ In(<proof, key>) ] --> [ Connection(proof, key) ]
+
+// The service knows the organizer key from the pass naming the room.
+rule The_Service_Takes_A_Free_Closed_Room:
+  [ !Room(okp), Connection(proof, key) ]
+  --[ Taken(okp, key), ShownByOrganizer(verify(proof, <'host', okp>, okp), true) ]->
+  [ ]
+
+#ifdef not NO_CLAIM_CHECK
+restriction a_free_closed_room_is_taken_with_the_organizers_proof:
+  "All x y #i. ShownByOrganizer(x, y)@i ==> x = y"
+#endif
+
+lemma only_the_organizer_takes_a_free_closed_room:
+  "All okp key #i. Taken(okp, key)@i
+     ==> (Ex #m. OrganizerClaim(okp, key)@m) | (Ex #k. Stolen(okp)@k)"
+
+lemma the_organizer_takes_its_room:
+  exists-trace
+  "Ex okp key #m #i. OrganizerClaim(okp, key)@m & Taken(okp, key)@i & not (Ex #k. Stolen(okp)@k)"
+
+end

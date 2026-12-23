@@ -1,0 +1,33 @@
+# Size limits shared by every implementation.
+# One `name value` pair per line, values in bytes unless the name says otherwise. Rust
+# (crates/quorum-proto/src/limits.rs) and Elixir (control/lib/quorum_control/limits.ex) are
+# tested against this file; a client must not send what the server will refuse.
+#
+# Basis: measurements with OpenMLS. Worst case (a
+# tree nobody has refreshed since a bulk join) costs about 1 KiB of commit per member with the
+# hybrid key exchange, so 8 MiB covers about 7900 members; a Welcome with the ratchet tree costs
+# about 1.4 KiB (hybrid + Ed25519) to 5 KiB (hybrid + ML-DSA-44) per member, so 64 MiB covers
+# about 12 800 members with ML-DSA-44. Sized for groups of more than 3000 members.
+max_commit_bytes 8388608
+max_welcome_bytes 67108864
+# A frame carries a commit as base64 inside a JSON envelope: 4/3 of the commit plus slack.
+max_frame_bytes 12582912
+# WebRTC signalling between members of a call. A browser's session description with
+# one audio and one video track is 3 to 8 KiB; a candidate is under 200 bytes.
+max_sdp_bytes 65536
+max_candidate_bytes 1024
+max_mid_bytes 64
+# A request to join: a key package sealed under the invitation. With the hybrid key
+# exchange and Ed25519 it is under 3 KiB; with ML-DSA-44 signatures under 8 KiB.
+max_join_request_bytes 16384
+# What one member passes to another through the server: a version, a kind and, at most,
+# a description sealed as a message of the MLS group and padded to whole KiB.
+max_signal_bytes 69632
+# Most newcomers one commit lets in: the server releases no more at once and hands the
+# one Welcome of such a commit out that many times at most.
+max_batch_members 100
+# How often a client speaks on the signalling socket, in milliseconds, and after how long of nothing
+# the server takes it for gone and frees its place. A client also takes the server for
+# gone if one such word gets no answer before the next is due.
+socket_heartbeat_ms 10000
+socket_timeout_ms 25000

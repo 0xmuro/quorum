@@ -1,0 +1,6 @@
+# Tests may unwrap, expect, index and panic; library and binary code may not (workspace lints), and
+# outside input reaches none of them.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true

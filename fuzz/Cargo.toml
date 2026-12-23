@@ -1,0 +1,136 @@
+[package]
+name = "quorum-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+quorum-core = { path = "../crates/quorum-core" }
+quorum-e2ee = { path = "../crates/quorum-e2ee" }
+quorum-invite = { path = "../crates/quorum-invite" }
+quorum-mls = { path = "../crates/quorum-mls" }
+quorum-proto = { path = "../crates/quorum-proto" }
+quorum-relay = { path = "../crates/quorum-relay", features = ["fuzzing"] }
+quorum-room = { path = "../crates/quorum-room" }
+# Versions of the main workspace; the `admission` target makes genuine messages and reimplements
+# request sealing.
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
+hkdf = { version = "0.13.0", default-features = false }
+openmls = { version = "=0.10.0-rc.1", default-features = false, features = ["draft-ietf-mls-pq-ciphersuites", "libcrux-provider"] }
+openmls_basic_credential = { version = "=0.7.0-rc.1", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_libcrux_crypto = { version = "=0.5.0-rc.1", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = "=0.7.0-rc.1"
+sha2 = { version = "0.11.3", default-features = false }
+
+# Own workspace: fuzzing needs nightly.
+[workspace]
+
+[[bin]]
+name = "room_id"
+path = "fuzz_targets/room_id.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "media_frame"
+path = "fuzz_targets/media_frame.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "admission"
+path = "fuzz_targets/admission.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "room_message"
+path = "fuzz_targets/room_message.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "description"
+path = "fuzz_targets/description.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "invitation"
+path = "fuzz_targets/invitation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "opus_padding"
+path = "fuzz_targets/opus_padding.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ticket"
+path = "fuzz_targets/ticket.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "offer_fingerprint"
+path = "fuzz_targets/offer_fingerprint.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_offer"
+path = "fuzz_targets/relay_offer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_datagram"
+path = "fuzz_targets/relay_datagram.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_stun_name"
+path = "fuzz_targets/relay_stun_name.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_view"
+path = "fuzz_targets/relay_view.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "speakers"
+path = "fuzz_targets/speakers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_vp8_head"
+path = "fuzz_targets/relay_vp8_head.rs"
+test = false
+doc = false
+bench = false

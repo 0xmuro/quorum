@@ -1,0 +1,30 @@
+[package]
+name = "quorum-e2ee"
+description = "SFrame (RFC 9605) frame encryption: no allocation, no unsafe, checked against the RFC vectors and a second implementation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+hkdf.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+divan.workspace = true
+proptest.workspace = true
+quorum-test-alloc.workspace = true
+serde_json.workspace = true
+# Independent implementation for comparison.
+sframe.workspace = true
+
+[[bench]]
+name = "frame"
+harness = false
+
+[lints]
+workspace = true

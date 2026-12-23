@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# STUN and TURN server of a deployment, with important settings explicit. A template: deploy/turn.sh
+# fills TURN_ADDRESS with the host address and runs it.
+eturnal:
+  listen:
+    - ip: "::"
+      port: 3478
+      transport: udp
+    - ip: "::"
+      port: 3478
+      transport: tcp
+    # TURN over TLS for TLS-only networks (with the two files below):
+    # - ip: "::" port: 5349 transport: tls
+  # tls_crt_file: /opt/eturnal/tls/crt.pem
+  # tls_key_file: /opt/eturnal/tls/key.pem
+
+  relay_ipv4_addr: "TURN_ADDRESS"
+
+  # THE RELAY SENDS ONLY TO ITS OWN ADDRESS, the relayed address of the other peer. Anyone can
+  # create a room and get a password, and could otherwise send any traffic through this host
+  # anywhere it reaches (eturnal does not rate-limit UDP). Relay ports need not be open to anyone.
+  blacklist_peers: ["0.0.0.0/0", "::/0"]
+  whitelist_peers: ["TURN_ADDRESS"]
+
+  # A call outlives its password, which only blocks new connections.
+  strict_expiry: false
+
+  log_dir: stdout
+  # More verbose levels log who connected from where.
+  log_level: warning

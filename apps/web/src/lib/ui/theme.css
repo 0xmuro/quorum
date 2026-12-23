@@ -1,0 +1,1363 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * Look of the app. Tokens first: components name no colour. Classes only, as the page's policy
+ * allows no inline style.
+ */
+@import './fonts/fonts.css';
+@layer tokens, base, components, screens;
+
+@layer tokens {
+	:root {
+		color-scheme: light dark;
+		--bg: light-dark(#f6f2ea, #1b1918);
+		--surface: light-dark(#fffdf9, #262322);
+		--control: light-dark(#e8e2d7, #38322f);
+		--control-hover: light-dark(#ddd5c7, #453e3a);
+		--text: light-dark(#211e1b, #f1ece9);
+		--muted: light-dark(#59524b, #bdb5b1);
+		--line: light-dark(#ddd6ca, #3e3936);
+		--edge: light-dark(#857b6f, #8a817c);
+		--accent: light-dark(#1b5c6e, #8ccbda);
+		--accent-hover: light-dark(#144856, #a9dae6);
+		--on-accent: light-dark(#ffffff, #0c232a);
+		--warn-bg: light-dark(#f8e7c4, #3a2c12);
+		--warn: light-dark(#613a00, #f3ca7c);
+		--danger: light-dark(#b3261e, #f28b82);
+		/* A microphone or camera that is off: a light key with a red sign. */
+		--off-bg: #f4efec;
+		--off: #a8231b;
+		--leave: #c4352b;
+		--leave-hover: #a92c23;
+		--font: 'Golos Text', system-ui, sans-serif;
+		--size-1: 0.875rem;
+		--size-2: 1rem;
+		--size-3: 1.25rem;
+		--size-4: 1.75rem;
+		--space-1: 0.25rem;
+		--space-2: 0.5rem;
+		--space-3: 0.75rem;
+		--space-4: 1rem;
+		--space-5: 1.5rem;
+		--space-6: 2rem;
+		--radius-small: 6px;
+		--radius-control: 10px;
+		--radius-panel: 14px;
+		--target: 48px;
+	}
+	/* The user's theme choice; without one the system decides (`color-scheme: light dark`). */
+	:root[data-theme='light'] {
+		color-scheme: light;
+	}
+	:root[data-theme='dark'] {
+		color-scheme: dark;
+	}
+	/*
+	 * The call stage is dark in every theme and redeclares every dark colour: Firefox (161, ESR
+	 * 140 and 153) resolves `light-dark()` where the token is declared, the root, not where it is
+	 * used.
+	 */
+	.stage {
+		color-scheme: dark;
+		--bg: #171514;
+		--surface: #262322;
+		--control: #34302e;
+		--control-hover: #433e3b;
+		--text: #f1ece9;
+		--muted: #bdb5b1;
+		--line: #3e3936;
+		--edge: #8a817c;
+		--accent: #8ccbda;
+		--accent-hover: #a9dae6;
+		--on-accent: #0c232a;
+		--warn-bg: #3a2c12;
+		--warn: #f3ca7c;
+		--danger: #f28b82;
+		background: var(--bg);
+		color: var(--text);
+	}
+}
+
+@layer base {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+	/* SvelteKit's mount element takes no box. */
+	.app {
+		display: contents;
+	}
+	body {
+		margin: 0;
+		min-height: 100vh;
+		display: flex;
+		flex-direction: column;
+		background: var(--bg);
+		color: var(--text);
+		font-family: var(--font);
+		line-height: 1.5;
+	}
+	h1,
+	h2,
+	p,
+	ul {
+		margin: 0;
+		padding: 0;
+	}
+	ul {
+		list-style: none;
+	}
+	h1 {
+		font-size: var(--size-4);
+		font-weight: 600;
+		line-height: 1.2;
+	}
+	h2 {
+		font-size: var(--size-3);
+		font-weight: 600;
+		line-height: 1.3;
+	}
+	a {
+		color: var(--accent);
+	}
+	button,
+	input,
+	select {
+		font: inherit;
+		color: inherit;
+	}
+	svg.sign {
+		flex: none;
+		width: 1.5rem;
+		height: 1.5rem;
+		fill: currentcolor;
+	}
+	[hidden] {
+		display: none !important;
+	}
+	:focus-visible {
+		outline: 3px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.muted {
+		color: var(--muted);
+	}
+	.small {
+		font-size: var(--size-1);
+	}
+	/* Programmatic focus (skip link, new screen) shows no ring; the ring is for keyboard users. */
+	[tabindex='-1']:focus {
+		outline: none;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+@layer components {
+	.button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
+		min-height: var(--target);
+		min-width: var(--target);
+		padding: 0 var(--space-5);
+		border: 0;
+		border-radius: var(--radius-control);
+		background: var(--control);
+		color: var(--text);
+		font-weight: 600;
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.button:hover {
+		background: var(--control-hover);
+	}
+	.button--primary {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.button--primary:hover {
+		background: var(--accent-hover);
+	}
+	.button--text {
+		padding: 0;
+		background: none;
+		color: var(--accent);
+		font-weight: 500;
+	}
+	.button--text:hover {
+		background: none;
+		text-decoration: underline;
+	}
+	.button--wide {
+		width: 100%;
+	}
+	.button:disabled {
+		cursor: default;
+		opacity: 0.6;
+	}
+
+	/* A call control: an icon with a screen reader name and a hover hint. */
+	.icon {
+		display: inline-grid;
+		/* A count stands beside its icon. */
+		grid-auto-flow: column;
+		place-content: center;
+		place-items: center;
+		gap: var(--space-1);
+		width: var(--target);
+		height: var(--target);
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-panel);
+		background: var(--control);
+		color: var(--text);
+		cursor: pointer;
+	}
+	.icon:hover {
+		background: var(--control-hover);
+	}
+	.icon--toggle[aria-pressed='false'] {
+		background: var(--off-bg);
+		color: var(--off);
+	}
+	.icon:disabled {
+		cursor: default;
+		opacity: 0.6;
+	}
+	.icon--leave {
+		width: 4.5rem;
+		background: var(--leave);
+		color: #fff;
+	}
+	.icon--leave:hover {
+		background: var(--leave-hover);
+	}
+	.icon--plain {
+		background: none;
+	}
+
+	/* A key with an arrow that opens its device list (wide screens only). */
+	.split {
+		display: flex;
+		gap: 2px;
+	}
+	.split .icon:first-child:not(:last-child) {
+		border-radius: var(--radius-panel) var(--radius-small) var(--radius-small)
+			var(--radius-panel);
+	}
+	.split .icon + .icon {
+		width: 2.75rem;
+		border-radius: var(--radius-small) var(--radius-panel) var(--radius-panel)
+			var(--radius-small);
+	}
+	.split .icon + .icon svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.field {
+		width: 100%;
+		min-height: var(--target);
+		padding: 0 var(--space-4);
+		border: 1px solid var(--edge);
+		border-radius: var(--radius-control);
+		background: var(--surface);
+	}
+	.check {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: var(--target);
+		text-align: left;
+		cursor: pointer;
+	}
+	.check input {
+		flex: none;
+		width: 1.25rem;
+		height: 1.25rem;
+		margin: 0;
+		accent-color: var(--accent);
+	}
+
+	.tile {
+		position: relative;
+		display: grid;
+		place-items: center;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		/* Contents are sized by the frame, not the window. */
+		container-type: size;
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+	}
+	.tile video {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	/* The self view is mirrored; others see the camera's picture. */
+	.tile video.self {
+		transform: scaleX(-1);
+	}
+	.tile__face {
+		display: grid;
+		place-items: center;
+		width: min(6rem, 36cqh, 40cqw);
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: var(--control);
+		font-size: clamp(var(--size-1), 16cqh, var(--size-4));
+		font-weight: 600;
+	}
+	.tile__name {
+		position: absolute;
+		left: var(--space-2);
+		bottom: var(--space-2);
+		padding: 0 var(--space-2);
+		border-radius: var(--radius-small);
+		background: var(--bg);
+		font-size: var(--size-1);
+		line-height: 1.75rem;
+	}
+	/* What the relay reports about a picture it does not send. */
+	.tile__state {
+		position: absolute;
+		left: var(--space-2);
+		top: var(--space-2);
+		max-width: calc(100% - 2 * var(--space-2));
+		padding: 0 var(--space-2);
+		border-radius: var(--radius-small);
+		background: var(--bg);
+		font-size: var(--size-1);
+		line-height: 1.75rem;
+	}
+	/* A raised hand. */
+	.tile__hand {
+		position: absolute;
+		right: var(--space-2);
+		top: var(--space-2);
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 50%;
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.tile__hand svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+	/* Group members and, in talk mode, the speakers. */
+	.menu--people {
+		inset: auto var(--space-3) 5.5rem auto;
+		translate: none;
+		width: min(22rem, 100% - 2rem);
+		max-height: min(32rem, 70vh);
+		overflow-y: auto;
+		text-align: left;
+	}
+	.people__head {
+		margin: 0 0 var(--space-2);
+		padding: 0 var(--space-3);
+		font-size: var(--size-3);
+	}
+	.menu--people h3 {
+		margin: var(--space-3) 0 var(--space-1);
+		padding: 0 var(--space-3);
+		color: var(--muted);
+		font-size: var(--size-1);
+	}
+	.people__list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.people__list .person {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: var(--target);
+		padding: 0 var(--space-3);
+	}
+	/* Placeholder of a frame without a picture. */
+	.tile__note {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		max-width: 24rem;
+		padding: var(--space-4);
+		text-align: center;
+	}
+
+	/* A popover, closed by Escape or a press outside. */
+	.menu {
+		position: fixed;
+		inset: auto auto 5.5rem 50%;
+		translate: -50% 0;
+		width: min(20rem, 100% - 2rem);
+		margin: 0;
+		padding: var(--space-2);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+		color: var(--text);
+		box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.25);
+	}
+	.menu--top {
+		inset: 3.75rem auto auto var(--space-3);
+		translate: none;
+		padding: var(--space-4);
+	}
+	/* A small centred window: join settings, invitation. */
+	.menu--middle {
+		inset: 0;
+		translate: none;
+		margin: auto;
+		height: fit-content;
+		width: min(28rem, 100% - 2rem);
+		padding: var(--space-4);
+		text-align: left;
+	}
+	.menu--middle:popover-open {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.menu__items button {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		width: 100%;
+		min-height: var(--target);
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-control);
+		background: none;
+		text-align: left;
+		cursor: pointer;
+	}
+	.menu__items button:hover {
+		background: var(--control);
+	}
+	.menu__items .apart {
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--line);
+		color: var(--danger);
+	}
+	.menu--top p + p {
+		margin-top: var(--space-3);
+	}
+
+	/* Device list of one kind. The whole row is the radio button; the chosen one has a check. */
+	.menu--devices {
+		width: min(26rem, 100% - 2rem);
+		overflow-y: auto;
+	}
+	.menu--devices {
+		text-align: left;
+	}
+	.devices__kind {
+		display: flow-root;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.devices__kind + .devices__kind {
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--line);
+	}
+	.devices__kind legend {
+		float: left;
+		width: 100%;
+		padding: var(--space-2) var(--space-3) var(--space-1);
+		color: var(--muted);
+		font-size: var(--size-1);
+		font-weight: 600;
+	}
+	.devices__kind legend + .choice {
+		clear: both;
+	}
+	.choice {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 2.75rem;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-control);
+		cursor: pointer;
+	}
+	.choice:hover {
+		background: var(--control);
+	}
+	/* The radio input covers the row invisibly. */
+	.choice input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		border-radius: inherit;
+		background: none;
+		appearance: none;
+		cursor: pointer;
+	}
+	.choice input:focus-visible {
+		outline-offset: -3px;
+	}
+	.choice svg {
+		visibility: hidden;
+	}
+	.choice:has(input:checked) svg {
+		visibility: visible;
+	}
+	.choice span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.devices__note {
+		padding: var(--space-2) var(--space-3);
+	}
+	/* Shown only while the camera is off. */
+	.devices__note--off {
+		display: none;
+	}
+	.split:has(.icon[aria-pressed='false']) + .menu .devices__note--off {
+		display: block;
+	}
+
+	/*
+	 * Settings dialog: centred on wide screens, a bottom sheet on phones. No heavy shadow; the
+	 * dimmed page and a line separate it.
+	 */
+	.sheet {
+		position: fixed;
+		inset: 0;
+		width: min(28rem, 100% - 2rem);
+		max-width: none;
+		max-height: calc(100dvh - 2rem);
+		margin: auto;
+		padding: 0 var(--space-4) var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+		color: var(--text);
+		text-align: left;
+	}
+	.sheet[open] {
+		display: flex;
+		flex-direction: column;
+		height: fit-content;
+	}
+	.sheet::backdrop {
+		background: rgb(0 0 0 / 0.5);
+	}
+	.sheet__head {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 3.5rem;
+		margin-right: calc(-1 * var(--space-2));
+	}
+	.setting {
+		display: grid;
+		gap: var(--space-2);
+	}
+	.setting label {
+		color: var(--muted);
+		font-size: var(--size-1);
+		font-weight: 600;
+	}
+	/*
+	 * A select: filled like a quiet button, with a padded arrow and no outline. The open list is
+	 * the system's.
+	 */
+	.select {
+		position: relative;
+		display: block;
+	}
+	.select select {
+		display: block;
+		width: 100%;
+		min-height: var(--target);
+		padding: 0 calc(var(--space-4) * 2 + 1rem) 0 var(--space-4);
+		border: 0;
+		border-radius: var(--radius-control);
+		background: var(--control);
+		color: var(--text);
+		text-overflow: ellipsis;
+		cursor: pointer;
+		appearance: none;
+	}
+	.select select:hover {
+		background: var(--control-hover);
+	}
+	.select svg {
+		position: absolute;
+		top: 50%;
+		right: var(--space-4);
+		width: 1rem;
+		height: 1rem;
+		translate: 0 -50%;
+		pointer-events: none;
+	}
+	/* Microphone level as lit blocks. */
+	.meter__bar {
+		display: grid;
+		grid-template-columns: repeat(24, 1fr);
+		gap: 3px;
+		height: 0.875rem;
+	}
+	.meter__bar i {
+		display: block;
+		border-radius: 2px;
+		background: var(--control);
+	}
+	.meter__bar i.on {
+		background: var(--accent);
+	}
+	.meter__hint {
+		margin-top: var(--space-2);
+	}
+	.meter__hint--muted {
+		display: none;
+	}
+	body:has(.icon[data-toggle='microphone'][aria-pressed='false']) .meter__hint--muted {
+		display: block;
+	}
+	body:has(.icon[data-toggle='microphone'][aria-pressed='false']) .meter__hint--live {
+		display: none;
+	}
+	body:has(.icon[data-toggle='camera'][aria-pressed='false']) .sheet .devices__note--off {
+		display: block;
+	}
+	.select select:disabled {
+		color: var(--muted);
+		cursor: not-allowed;
+	}
+	/* Volume slider with its value. */
+	.range {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.range input {
+		flex: 1;
+		min-width: 0;
+		height: var(--target);
+		margin: 0;
+		accent-color: var(--accent);
+	}
+	.range output {
+		min-width: 3.5rem;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	/* An immediate on/off setting: label left, switch right, the whole row clickable. */
+	.row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		min-height: 3.5rem;
+		cursor: pointer;
+	}
+	.row__text {
+		display: grid;
+		line-height: 1.3;
+	}
+	.row__text small {
+		color: var(--muted);
+		font-size: var(--size-1);
+	}
+	/*
+	 * Off: grey track, knob left. On: accent track, knob right. State shows by position, not
+	 * colour alone.
+	 */
+	.switch {
+		position: relative;
+		flex: none;
+		width: 2.75rem;
+		height: 1.5rem;
+		margin: 0;
+		border-radius: 0.75rem;
+		background: var(--edge);
+		cursor: pointer;
+		appearance: none;
+	}
+	.switch::before {
+		content: '';
+		position: absolute;
+		top: 0.25rem;
+		left: 0.25rem;
+		width: 1rem;
+		height: 1rem;
+		border-radius: 50%;
+		background: var(--surface);
+	}
+	.switch:checked {
+		background: var(--accent);
+	}
+	.switch:checked::before {
+		translate: 1.25rem 0;
+		background: var(--on-accent);
+	}
+	.row:hover .switch:not(:checked) {
+		background: var(--muted);
+	}
+	.row:hover .switch:checked {
+		background: var(--accent-hover);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.switch::before {
+			transition: translate 0.12s;
+		}
+	}
+	/* Link to settings at the foot of a device list. */
+	.devices__more {
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: 1px solid var(--line);
+	}
+
+	/*
+	 * Settings sections: a list on the left on wide screens, a row on top on phones. The open one
+	 * is filled and heavier. The window keeps one size and its content scrolls.
+	 */
+	.sheet:has(.sheet__layout) {
+		width: min(56rem, 100% - 2rem);
+	}
+	.sheet[open]:has(.sheet__layout) {
+		height: min(42rem, calc(100dvh - 2rem));
+	}
+	.sheet__layout {
+		display: grid;
+		flex: 1;
+		grid-template-columns: 9rem minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		column-gap: var(--space-5);
+		min-height: 0;
+	}
+	.tabs {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		align-self: start;
+	}
+	.tab {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: var(--target);
+		padding: 0 var(--space-3);
+		border: 0;
+		border-radius: var(--radius-control);
+		background: none;
+		color: inherit;
+		font-weight: 500;
+		text-align: left;
+		cursor: pointer;
+	}
+	.tab:hover {
+		background: var(--control);
+	}
+	.tab:active {
+		background: var(--control-hover);
+	}
+	.tab[aria-selected='true'] {
+		background: var(--control);
+		font-weight: 600;
+	}
+	.tabpanel {
+		min-height: 0;
+		overflow-y: auto;
+		padding-right: var(--space-2);
+		scrollbar-gutter: stable;
+	}
+	.sheet__layout > .tabpanel {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.sheet > .tabpanel {
+		flex: 1;
+	}
+	/* A device and its settings, separated by hairlines, not boxed. */
+	.sheet__group {
+		display: grid;
+		gap: var(--space-3);
+		align-content: start;
+		padding-block: var(--space-5);
+	}
+	.sheet__group:first-child {
+		padding-top: var(--space-2);
+	}
+	/* Sound: the two devices side by side, shared settings below. */
+	.tabpanel:has(> .sheet__group + .sheet__group) {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+		column-gap: var(--space-6);
+		align-content: start;
+	}
+	.tabpanel > .sheet__group:not(.sheet__group--wide) {
+		padding-top: var(--space-2);
+	}
+	.sheet__group--wide {
+		grid-column: 1 / -1;
+		border-top: 1px solid var(--line);
+	}
+	.sheet__group h3 {
+		margin: 0;
+		font-size: var(--size-2);
+		font-weight: 600;
+	}
+	.sheet__group .button {
+		justify-self: start;
+	}
+	/* Camera preview: one dark rectangle without a frame. */
+	.sheet__preview {
+		position: relative;
+		max-width: 24rem;
+		overflow: hidden;
+		border-radius: var(--radius-control);
+	}
+	.sheet__preview .tile {
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		border-radius: 0;
+		background: none;
+	}
+	.sheet__off {
+		position: absolute;
+		inset: 0;
+		display: none;
+		place-items: center;
+		background: var(--bg);
+		color: var(--muted);
+	}
+	body:has(.icon[data-toggle='camera'][aria-pressed='false']) .sheet__off,
+	.sheet__off[data-shown] {
+		display: grid;
+	}
+	.sheet .devices__note {
+		padding: 0;
+	}
+	.sheet__alert {
+		display: grid;
+		flex: none;
+		gap: var(--space-3);
+		justify-items: start;
+		margin-bottom: var(--space-4);
+	}
+
+	/* Keyboard shortcuts: name and keys. */
+	.keys {
+		display: grid;
+		gap: var(--space-1);
+		margin: 0;
+	}
+	.keys > div {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		min-height: 2.5rem;
+	}
+	.keys dt,
+	.keys dd {
+		display: flex;
+		gap: var(--space-1);
+		align-items: center;
+		margin: 0;
+	}
+	kbd {
+		min-width: 1.75rem;
+		padding: 0 var(--space-2);
+		border-radius: var(--radius-small);
+		background: var(--control);
+		font: inherit;
+		font-size: var(--size-1);
+		font-weight: 600;
+		line-height: 1.75rem;
+		text-align: center;
+	}
+
+	.notice {
+		display: flex;
+		gap: var(--space-3);
+		align-items: flex-start;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-control);
+		background: var(--warn-bg);
+		color: var(--warn);
+		text-align: left;
+	}
+}
+
+@layer screens {
+	/* Skip link: first in tab order, visible only when focused. */
+	.skip {
+		position: absolute;
+		top: var(--space-2);
+		left: var(--space-2);
+		z-index: 10;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-control);
+		background: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+		text-decoration: none;
+		transform: translateY(-200%);
+	}
+	.skip:focus {
+		transform: none;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: 3.5rem;
+		padding: var(--space-1) var(--space-3);
+	}
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		min-height: var(--target);
+		padding-inline: var(--space-2);
+		color: var(--text);
+		font-size: var(--size-3);
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	/* One centred block of readable width. */
+	.center {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: stretch;
+		gap: var(--space-4);
+		width: min(24rem, 100% - 2 * var(--space-5));
+		margin-inline: auto;
+		padding-bottom: 3.5rem;
+		text-align: center;
+	}
+	.center--wide {
+		width: min(36rem, 100% - 2 * var(--space-4));
+	}
+	.center .check {
+		justify-content: center;
+	}
+	.center form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+	.center form.join-by-link {
+		flex-direction: row;
+		gap: var(--space-2);
+		margin-top: var(--space-5);
+		padding-top: var(--space-6);
+		border-top: 1px solid var(--line);
+	}
+	.preview {
+		display: grid;
+		justify-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3);
+		border-radius: var(--radius-panel);
+	}
+	.preview__controls {
+		display: flex;
+		gap: var(--space-3);
+	}
+	.preview .tile {
+		width: 100%;
+		aspect-ratio: 16 / 9;
+	}
+
+	/* A call fills the window: a thin header, people, a thin bar. Nothing overlaps unless asked. */
+	.call {
+		display: flex;
+		flex-direction: column;
+		height: 100vh;
+		height: 100dvh;
+		overflow: hidden;
+	}
+	/* Three fixed places: location, a transient message, what needs attention. */
+	.call .top {
+		flex: none;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+	}
+	.where {
+		grid-area: 1 / 1;
+		justify-self: start;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--size-1);
+		color: var(--muted);
+	}
+	.said {
+		grid-area: 1 / 2;
+		min-height: 2rem;
+		display: flex;
+		align-items: center;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-control);
+		background: var(--control);
+		font-size: var(--size-1);
+	}
+	.ask {
+		grid-area: 1 / 3;
+		justify-self: end;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		font-size: var(--size-1);
+	}
+	.ask__who {
+		display: grid;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		line-height: 1.3;
+	}
+	.ask__who small {
+		color: var(--muted);
+		font-size: var(--size-1);
+	}
+	.ask__answers {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.notices {
+		flex: none;
+		display: grid;
+		gap: var(--space-2);
+		padding: 0 var(--space-2) var(--space-2);
+	}
+	.room {
+		flex: 1;
+		display: flex;
+		min-height: 0;
+		padding-inline: var(--space-2);
+	}
+	/* A presentation takes the stage and people move to a strip below. */
+	.room--presenting {
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	.presentation {
+		position: relative;
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+		border-radius: var(--radius-panel);
+		background: var(--surface);
+	}
+	.presentation video {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		transform-origin: center;
+	}
+	/* Dragging a zoomed picture must not scroll or select the page. */
+	.presentation {
+		touch-action: none;
+		user-select: none;
+	}
+	.presentation--zoomed {
+		cursor: grab;
+	}
+	.presentation:fullscreen {
+		border-radius: 0;
+	}
+	.presentation__tools {
+		position: absolute;
+		top: var(--space-2);
+		right: var(--space-2);
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding: var(--space-1);
+		border-radius: var(--radius-panel);
+		background: rgb(23 21 20 / 0.86);
+		transition: opacity 0.2s;
+	}
+	/* Hidden after a while; keyboard focus brings it back. */
+	.presentation__tools--hidden:not(:focus-within):not(:hover) {
+		opacity: 0;
+	}
+	.presentation__tools .icon {
+		background: none;
+	}
+	.presentation__tools .icon:hover:not(:disabled) {
+		background: var(--control-hover);
+	}
+	.presentation__zoom {
+		min-width: 3.5rem;
+		text-align: center;
+		font-size: var(--size-1);
+	}
+	/* Phones zoom with two fingers. */
+	@media (max-width: 40rem) {
+		.presentation__zoom-key,
+		.presentation__zoom {
+			display: none;
+		}
+	}
+	.presentation__map {
+		position: absolute;
+		right: var(--space-2);
+		bottom: var(--space-2);
+		width: 9rem;
+		aspect-ratio: 16 / 9;
+		border: 1px solid var(--edge);
+		border-radius: var(--radius-control);
+		background: rgb(23 21 20 / 0.86);
+		pointer-events: none;
+	}
+	.presentation__map > span {
+		position: absolute;
+		border: 2px solid var(--accent);
+	}
+	.presentation__hint {
+		position: absolute;
+		left: 50%;
+		bottom: var(--space-2);
+		translate: -50% 0;
+		padding: var(--space-1) var(--space-3);
+		border-radius: var(--radius-control);
+		background: rgb(23 21 20 / 0.86);
+		color: var(--text);
+		font-size: var(--size-1);
+		pointer-events: none;
+	}
+	.room--presenting .people {
+		flex: none;
+		height: clamp(6rem, 20vh, 10rem);
+	}
+	/* Pinned: faces hidden, the presentation fills the stage. */
+	.room--pinned .people {
+		display: none;
+	}
+	.room--presenting .people > .tile {
+		--cols: 8;
+		--rows: 1;
+	}
+	.presenting {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-3);
+	}
+	.presenting__pages {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	/* On wide screens frames stay 16:9. The 1px prevents rounding from wrapping a row. */
+	.people {
+		flex: 1;
+		container-type: size;
+		display: flex;
+		flex-wrap: wrap;
+		place-content: center;
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.people > .tile {
+		--cols: 2;
+		width: min(
+			(100cqw - (var(--cols) - 1) * var(--space-2) - 1px) / var(--cols),
+			100cqh * 16 / 9
+		);
+		aspect-ratio: 16 / 9;
+	}
+	.people:has(> [data-self][hidden]) > .tile {
+		--cols: 1;
+	}
+	/* Relayed call: columns follow the number of people. */
+	.people--group > .tile {
+		--cols: var(--group-cols, 2);
+		--rows: var(--group-rows, 1);
+		width: min(
+			(100cqw - (var(--cols) - 1) * var(--space-2) - 1px) / var(--cols),
+			(100cqh - (var(--rows) - 1) * var(--space-2) - 1px) / var(--rows) * 16 / 9
+		);
+	}
+	/* Removal control, shown on hover or keyboard focus. */
+	.tile__remove {
+		position: absolute;
+		top: var(--space-2);
+		right: var(--space-2);
+		opacity: 0;
+	}
+	.tile:hover .tile__remove,
+	.tile:focus-within .tile__remove {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.tile__remove {
+			opacity: 1;
+		}
+	}
+	.bar {
+		flex: none;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3);
+	}
+	.bar .icon--leave {
+		margin-left: var(--space-4);
+	}
+	.only-phone {
+		display: none;
+	}
+
+	/* Phones are tall: frames share the stage and menus come from below. */
+	@media (max-width: 40rem) {
+		.people {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			grid-auto-rows: minmax(0, 1fr);
+		}
+		.people > .tile {
+			width: auto;
+			aspect-ratio: auto;
+		}
+		.preview .tile {
+			aspect-ratio: 1;
+		}
+		/* A knock gets its own line; a transient message replaces the title. */
+		.call .top {
+			grid-template-columns: auto 1fr auto;
+		}
+		.ask {
+			grid-area: 2 / 1 / 3 / 4;
+			justify-self: stretch;
+			justify-content: space-between;
+		}
+		.said {
+			justify-self: start;
+		}
+		.top:has(.said) .where > span {
+			display: none;
+		}
+		.bar {
+			justify-content: space-around;
+			gap: var(--space-2);
+		}
+		.bar .icon {
+			width: 3.5rem;
+			height: 3.5rem;
+		}
+		.bar .icon--leave {
+			margin-left: 0;
+		}
+		.only-wide {
+			display: none !important;
+		}
+		.only-phone {
+			display: flex;
+		}
+		.split .icon:first-child {
+			border-radius: var(--radius-panel);
+		}
+		.sheet {
+			inset: auto 0 0 0;
+			max-height: 92dvh;
+			margin: 0;
+			width: 100%;
+			border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+		}
+		.sheet[open]:has(.sheet__layout) {
+			height: 92dvh;
+		}
+		.sheet__layout {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
+			row-gap: var(--space-3);
+		}
+		.sheet__layout > .tabpanel {
+			grid-column: 1;
+			grid-row: 2;
+		}
+		.tabs {
+			flex-direction: row;
+		}
+		.tab {
+			flex: 1;
+			justify-content: center;
+		}
+		/* One column, groups separated by hairlines. */
+		.sheet__group + .sheet__group {
+			padding-top: var(--space-5);
+			border-top: 1px solid var(--line);
+		}
+		.menu:not(.menu--top, .menu--middle) {
+			inset: auto 0 0 0;
+			translate: none;
+			width: 100%;
+			border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+		}
+	}
+}
+
+/* In forced colours (high contrast), states told by colour also get a line. */
+@media (forced-colors: active) {
+	.switch {
+		border: 2px solid ButtonText;
+		background: ButtonFace;
+		forced-color-adjust: none;
+	}
+	.switch::before {
+		background: ButtonText;
+	}
+	.switch:checked {
+		background: Highlight;
+	}
+	.switch:checked::before {
+		background: HighlightText;
+	}
+	.meter__bar i {
+		border: 1px solid ButtonText;
+		background: transparent;
+	}
+	.meter__bar i.on {
+		background: Highlight;
+	}
+	.tab[aria-selected='true'],
+	.choice:has(input:checked) {
+		outline: 2px solid Highlight;
+	}
+	.select select,
+	.sheet,
+	.menu {
+		border: 1px solid CanvasText;
+	}
+}

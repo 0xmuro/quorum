@@ -1,0 +1,29 @@
+# cargo-mutants: `cargo mutants --package quorum-e2ee`.
+#
+# Only mutants that cannot change behaviour are excluded, each with its reason. Any other survivor
+# is a missing test or a bug.
+exclude_re = [
+    # Config byte fields do not overlap, so `|` and `^` agree.
+    "replace \\| with \\^ in Header::encode",
+    # The low byte is zero after the shift, so `|` and `^` agree.
+    "replace \\| with \\^ in read_field",
+    # The lowest bit is zero after the shift, so `| 1` and `^ 1` agree.
+    "replace \\| with \\^ in ReplayWindow::accept",
+    # The low nibble is zero after the shift, so `|` and `^` agree.
+    "replace \\| with \\^ in <impl FromStr for RoomId>::from_str",
+    # Key id fields do not overlap, so `|` and `^` agree.
+    "replace \\| with \\^ in KeyIdLayout::key_id",
+    # A sealed group message is whole KiB plus headers and never equals the whole-KiB limit, so `>`
+    # and `>=` agree.
+    "replace > with >= in say",
+    # The own number is never among those present, so `<` and `<=` agree.
+    "replace < with <= in Room<P>::peer_left",
+]
+
+# The two 300-member crowd tests of `quorum-mls` take half a minute per mutant and cover nothing the
+# fast tests miss.
+additional_cargo_test_args = [
+    "--",
+    "--skip", "in_a_crowd_of_300",
+    "--skip", "without_healing_the_batches",
+]
