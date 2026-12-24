@@ -1515,3 +1515,64 @@ fn an_exclusion_with_no_settings_in_it_does_not_leave_the_word_with_the_one_put_
     let bare = bent_with(&mut alice, Some(gone), b"", None);
     assert_eq!(bob.receive(&link, &bare), Err(Error::NotAccepted));
 }
+
+/// A speakers list as written in the group context.
+fn listed(version: u8, keys: &[Vec<u8>]) -> Vec<u8> {
+    let mut bytes = vec![version, u8::try_from(keys.len()).unwrap()];
+    for key in keys {
+        bytes.extend_from_slice(&u16::try_from(key.len()).unwrap().to_be_bytes());
+        bytes.extend_from_slice(key);
+    }
+    bytes
+}
+
+#[test]
+fn a_speakers_list_is_read_up_to_its_limits_and_not_past_them() {
+    let reads = |keys: &[Vec<u8>]| admission::reads_speakers(&listed(1, keys));
+    let two = vec![vec![7; 32], vec![8]];
+    assert_eq!(reads(&two), Some(two.clone()));
+    assert_eq!(reads(&[]), Some(vec![]));
+    assert_eq!(admission::reads_speakers(&listed(2, &two)), None, "another version");
+
+    let most: Vec<Vec<u8>> = (0..32u8).map(|n| vec![n; 4]).collect();
+    assert_eq!(reads(&most), Some(most.clone()));
+    let too_many: Vec<Vec<u8>> = (0..33u8).map(|n| vec![n; 4]).collect();
+    assert_eq!(reads(&too_many), None);
+
+    let longest = vec![vec![1; 2048]];
+    assert_eq!(reads(&longest), Some(longest.clone()));
+    assert_eq!(reads(&[vec![1; 2049]]), None, "a key that is too long");
+    assert_eq!(reads(&[vec![]]), None, "an empty key");
+
+    let cut = listed(1, &two);
+    assert_eq!(admission::reads_speakers(&cut[..cut.len() - 1]), None, "cut short");
+}
+
+#[test]
+fn the_word_is_given_up_to_the_limits_of_the_list() {
+    let (_link, mut alice, _bob, _carol) = closed_three();
+    let most: Vec<Vec<u8>> = (0..32u8).map(|n| vec![n; 32]).collect();
+    for keys in [most, vec![vec![1; 2048]]] {
+        let group = alice.group.as_mut().unwrap();
+        admission::give_word(&alice.provider, &alice.signer, group, Some(&keys)).unwrap();
+        group.clear_pending_commit(alice.provider.storage()).unwrap();
+    }
+}
+
+#[test]
+fn a_speakers_list_that_names_a_key_twice_is_not_taken() {
+    let (link, mut alice, mut bob, _carol) = closed_three();
+    let b = key_of(&bob);
+    let twice = [b.clone(), b];
+    let commit = bent(&mut alice, None, b"", raw_settings(true, Some(&twice), false));
+    assert_eq!(bob.receive(&link, &commit), Err(Error::NotAccepted));
+}
+
+#[test]
+fn the_name_in_a_credential_is_the_one_given_cut_to_its_limit() {
+    let name = |name: &str| admission::name_in(&BasicCredential::new(name.into()).into());
+    assert_eq!(name("alice"), "alice");
+    assert_eq!(name(&"a".repeat(41)), "a".repeat(40));
+    let other = Credential::new(CredentialType::Other(0xf123), b"bob".to_vec());
+    assert_eq!(admission::name_in(&other), "");
+}

@@ -18,8 +18,8 @@ use quorum_core::{Candidate, Description, DescriptionKind, MemberId, Negotiation
 use quorum_e2ee::{CipherSuite, MAX_SEAL_OVERHEAD, MediaKind};
 use quorum_invite::{Invitation, RANDOM_LEN};
 use quorum_mls::Member;
-use quorum_mls::delivery;
-use quorum_room::wire::Passed;
+use quorum_mls::{admission, delivery};
+use quorum_room::wire::{Letter, Passed, Words};
 use quorum_room::{
     ADMISSION_TIMEOUT_MS, ASK_EVERY_MS, Answer, BEACON_MS, Failure, GROUP_MAX as MAX_IN_A_GROUP,
     KNOCK_TIMEOUT_MS, Output, QUIET_BEFORE_REKEY_MS, REKEY_AFTER_MS, Room,
@@ -2614,4 +2614,245 @@ fn an_answer_to_a_commit_that_another_overtook_is_not_taken_for_the_answer_to_th
     for &member in &everybody {
         assert_eq!(world.clients[member].failed, None, "{member}");
     }
+}
+
+#[test]
+fn a_relay_ticket_is_signed_with_the_key_of_the_epoch() {
+    let mut world = World::new();
+    let first = world.arrive();
+    assert_eq!(world.clients[first].room.relay_ticket(&[7; 32]), None, "outside a group");
+    world.settle();
+    let (epoch, signature) = world.clients[first].room.relay_ticket(&[7; 32]).unwrap();
+    assert_eq!(epoch, world.service.epoch);
+    let message = delivery::ticket_request_message(world.invitation.room(), epoch, &[7; 32]);
+    assert!(signed(&world.service.key.unwrap(), &message, &signature));
+}
+
+#[test]
+fn a_room_open_again_greets_nobody_in_a_call_of_two() {
+    let (mut world, first, second) = World::two();
+    let others = [world.number(second)];
+    world.clients[first].room.opened(0, &others);
+    world.collect(first);
+    assert!(world.clients[first].asked.is_empty());
+}
+
+#[test]
+fn what_waits_for_a_commit_is_not_sent_to_a_peer_that_left() {
+    let (mut world, first, second) = World::two();
+    world.now = REKEY_AFTER_MS;
+    world.clients[first].room.tick(world.now);
+    world.collect(first);
+    let to = world.number(second);
+    world.clients[first].room.signal(world.now, to, Negotiation::new(7), offer());
+    world.disconnect(second);
+    world.tell(first);
+    world.serve(first);
+    world.tell(first);
+    let sent = |asked: &Asked| matches!(asked, Asked::Send(number, _) if *number == to);
+    assert!(!world.clients[first].asked.iter().any(sent));
+}
+
+#[test]
+fn keys_are_not_renewed_a_moment_before_they_are_due() {
+    let (mut world, first, _second) = World::two();
+    world.clients[first].room.tick(REKEY_AFTER_MS - 1);
+    world.collect(first);
+    assert_eq!(commits(&world.clients[first]), 0);
+}
+
+#[test]
+fn a_member_of_a_group_who_comes_back_alone_clears_the_others_away() {
+    let (mut world, members) = World::gather(3);
+    for &member in &members {
+        world.disconnect(member);
+    }
+    world.enter(members[2]);
+    world.settle();
+    assert_eq!(world.clients[members[2]].failed, None);
+    assert_eq!(world.clients[members[2]].roster.len(), 1);
+}
+
+#[test]
+fn the_roster_names_each_member_by_its_number_in_the_room() {
+    let (world, host, guests) = talk_room();
+    let mut everybody = vec![(host, "ann")];
+    everybody.extend(guests.iter().copied().zip(["bob", "cid", "dan"]));
+    for &(viewer, _) in &everybody {
+        for &(member, name) in &everybody {
+            let roster = &world.clients[viewer].roster;
+            let seat = roster.iter().find(|seat| seat.name == name).unwrap();
+            assert_eq!(seat.member, Some(world.number(member)), "{name} seen by {viewer}");
+        }
+    }
+}
+
+#[test]
+fn a_member_put_out_by_anothers_commit_is_no_longer_counted_as_a_holder() {
+    let (mut world, members) = World::gather(3);
+    let gone = world.number(members[2]);
+    world.clients[members[0]].room.exclude(world.now, gone);
+    world.collect(members[0]);
+    world.serve(members[0]);
+    // Before the service closes the connection of the excluded.
+    for &stays in &members[..2] {
+        world.tell(stays);
+        assert!(!world.clients[stays].holders.contains(&gone), "{stays}");
+    }
+}
+
+#[test]
+fn a_group_needs_the_clock_for_its_next_beacon() {
+    let (world, members) = World::gather(2);
+    let due = world.clients[members[0]].room.deadline().unwrap();
+    assert!(due <= world.now + BEACON_MS, "{due}");
+}
+
+#[test]
+fn a_beacon_is_not_said_to_one_who_waits_to_be_let_in() {
+    let mut world = World { grouped: true, ..closed_world() };
+    let host = world.tab(ORGANIZER, "ann");
+    world.settle();
+    let guest = world.tab(2, "bob");
+    world.settle();
+    let waiting = world.number(guest);
+    world.now += BEACON_MS;
+    world.clients[host].room.tick(world.now);
+    world.collect(host);
+    let said = world.clients[host].asked.iter().any(|asked| {
+        matches!(asked, Asked::Send(to, data)
+            if *to == waiting && matches!(Passed::decode(data), Ok(Passed::Group(_))))
+    });
+    assert!(!said);
+    assert_eq!(world.clients[host].room.deadline(), None, "nobody to say a beacon to");
+}
+
+#[test]
+fn neither_a_speaker_nor_the_organizer_raises_a_hand() {
+    let (mut world, host, guests) = talk_room();
+    world.give_word(host, Some(vec![key_of(2)]));
+    for member in [host, guests[0]] {
+        let now = world.now;
+        world.clients[member].room.raise_hand(now, true);
+        world.collect(member);
+        assert!(world.clients[member].asked.is_empty(), "{member}");
+    }
+}
+
+/// The bytes of the client's next message to `to` that is sealed in the group, taken off its queue.
+fn take_sealed(world: &mut World, client: usize, to: MemberId) -> Vec<u8> {
+    let asked = &mut world.clients[client].asked;
+    let at = asked
+        .iter()
+        .rposition(|asked| {
+            matches!(asked, Asked::Send(number, data)
+                if *number == to && matches!(Passed::decode(data), Ok(Passed::Group(_))))
+        })
+        .unwrap();
+    let Some(Asked::Send(_, data)) = asked.remove(at) else { unreachable!() };
+    data
+}
+
+fn deliver(world: &mut World, to: usize, from: MemberId, data: &[u8]) {
+    let now = world.now;
+    world.clients[to].room.received(now, from, data);
+    world.collect(to);
+}
+
+#[test]
+fn a_message_the_server_hands_to_another_member_is_not_taken() {
+    let (mut world, host, guests) = talk_room();
+    world.give_word(host, Some(vec![]));
+    let now = world.now;
+    world.clients[guests[1]].room.raise_hand(now, true);
+    world.collect(guests[1]);
+    let other = world.number(guests[2]);
+    let meant_for_another = take_sealed(&mut world, guests[1], other);
+    world.clients[guests[1]].asked.clear();
+    let from = world.number(guests[1]);
+    deliver(&mut world, host, from, &meant_for_another);
+    assert!(world.raised(host).is_empty());
+}
+
+#[test]
+fn nothing_a_newcomer_says_is_taken_before_it_has_greeted() {
+    let mut world = World::new();
+    let first = world.arrive();
+    world.settle();
+    let second = world.arrive();
+    while world.clients[second].room.epoch().is_none() {
+        assert!(world.step(0));
+    }
+    let (from, to) = (world.number(second), world.number(first));
+    world.clients[second].room.signal(world.now, to, Negotiation::new(7), offer());
+    world.collect(second);
+    // The signal is the last message queued: it overtakes the greeting.
+    let early = take_sealed(&mut world, second, to);
+    deliver(&mut world, first, from, &early);
+    assert!(world.clients[first].heard.is_empty());
+}
+
+#[test]
+fn a_hand_that_overtakes_the_greeting_of_its_owner_is_not_taken() {
+    let (mut world, host, _guests) = talk_room();
+    world.give_word(host, Some(vec![]));
+    let erin = world.tab(5, "erin");
+    world.settle();
+    let number = world.number(erin);
+    world.clients[host].room.approve(world.now, number);
+    world.collect(host);
+    while world.clients[erin].room.epoch().is_none() {
+        assert!(world.step(0));
+    }
+    let now = world.now;
+    world.clients[erin].room.raise_hand(now, true);
+    world.collect(erin);
+    let to = world.number(host);
+    let early = take_sealed(&mut world, erin, to);
+    deliver(&mut world, host, number, &early);
+    assert!(world.raised(host).is_empty());
+}
+
+/// A member with a modified client takes a second seat from the server and greets from it.
+#[test]
+fn a_member_of_a_call_of_two_cannot_greet_from_a_second_seat() {
+    let mut world = World::new();
+    let first = world.arrive();
+    world.settle();
+    let me = world.number(first);
+    let provider = Provider::new().unwrap();
+    let rogue = Member::from_seed(&[8; 32], "rogue");
+    let link = Invitation::parse(&world.invitation.fragment()).unwrap();
+    let (seat, second_seat) = (MemberId::new(50), MemberId::new(51));
+
+    let now = world.now;
+    world.clients[first].room.peer_joined(seat);
+    deliver(&mut world, first, seat, &Passed::Ask.encode());
+    let challenge = world.clients[first]
+        .asked
+        .iter()
+        .find_map(|asked| match asked {
+            Asked::Send(_, data) => match Passed::decode(data) {
+                Ok(Passed::Challenge(challenge)) => Some(challenge),
+                _ => None,
+            },
+            _ => None,
+        })
+        .unwrap();
+    let bundle = admission::key_package(&provider, &rogue, rogue.credential(), false).unwrap();
+    let package = bundle.key_package();
+    let request = admission::seal_request(&provider, &rogue, &link, &challenge, package).unwrap();
+    world.clients[first].room.received(now, seat, &Passed::Request(&request).encode());
+    world.collect(first);
+    world.settle();
+    let welcome = world.service.welcomes.values().next().unwrap().clone();
+    let (mut group, _) = admission::join_from(&provider, &link, &welcome).unwrap();
+
+    world.clients[first].room.peer_joined(second_seat);
+    for from in [seat, second_seat] {
+        let letter = Letter { from, to: me, words: Words::Joined }.encode().unwrap();
+        let sealed = admission::say(&provider, &rogue, &mut group, &letter).unwrap();
+        deliver(&mut world, first, from, &Passed::Group(&sealed).encode());
+    }
+    assert_eq!(world.clients[first].secured, Some((seat, true)));
 }

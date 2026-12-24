@@ -52,7 +52,21 @@ jobs:
       - run: cargo install cargo-machete --version 0.10.1 --locked
       - run: ./scripts/check-unused.sh
 
+  # One job per crate: all of them in one job outlast the six hours a job may run. The list is the
+  # one in scripts/check-mutants.sh.
   mutants:
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - quorum-e2ee
+          - quorum-mls
+          - quorum-room
+          - quorum-invite
+          - quorum-crypto
+          - quorum-proto
+          - quorum-core
+          - quorum-edge
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -60,7 +74,7 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - run: cargo install cargo-mutants --version 27.1.0 --locked
-      - run: ./scripts/check-mutants.sh
+      - run: ./scripts/check-mutants.sh ${{ matrix.crate }}
 
   msrv:
     if: github.event_name != 'schedule'

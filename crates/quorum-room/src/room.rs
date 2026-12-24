@@ -1131,12 +1131,7 @@ impl<P: OpenMlsProvider> Room<P> {
         let before: Vec<_> = inside.group.members().map(|member| member.index).collect();
         let leaving: Vec<_> = if grouped {
             // In a group only members that left are removed.
-            inside
-                .stale
-                .iter()
-                .copied()
-                .filter(|leaf| *leaf != own && inside.group.member_at(*leaf).is_some())
-                .collect()
+            inside.stale.clone()
         } else {
             // In a call of two every other leaf has dropped out and is removed by this commit.
             before.iter().copied().filter(|leaf| *leaf != own).collect()
@@ -1651,6 +1646,13 @@ mod tests {
 
     fn epochs(early: &[(u64, Vec<u8>)]) -> Vec<u64> {
         early.iter().map(|(epoch, _)| *epoch).collect()
+    }
+
+    #[test]
+    fn a_commit_of_a_few_megabytes_is_kept_until_the_welcome() {
+        let mut early = Vec::new();
+        keep_early(&mut early, 1, &vec![0; 4 * 1024 * 1024]);
+        assert_eq!(epochs(&early), [1]);
     }
 
     #[test]

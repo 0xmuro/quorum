@@ -368,8 +368,6 @@ impl Engine {
                     self.close_link(&mut out);
                 }
             }
-            // Member-to-member signals exist only in calls of two without a relay.
-            Input::Remote { .. } | Input::Local { .. } if self.relay_mode => {}
             Input::Remote { from, negotiation, signal } => {
                 self.follow(now, from, negotiation, &signal, &mut out);
                 self.on_link(
@@ -863,6 +861,7 @@ mod tests {
             ]
         );
         assert!(engine.handle(at(3), secured(THIRD, false)).is_empty());
+        assert_eq!(engine.peer_state(), PeerState::Connecting);
         let out = engine.handle(at(4), Input::MediaConnected(FIRST));
         assert_eq!(out, vec![Output::Event(Event::PeerChanged(PeerState::Connected))]);
         assert_eq!(engine.peer_state(), PeerState::Connected);
@@ -918,6 +917,15 @@ mod tests {
         assert!(engine.handle(at(now + RETRY_LATER_MS - 1), Input::Tick).is_empty());
         let out = engine.handle(at(now + RETRY_LATER_MS), Input::Tick);
         assert!(matches!(effects(&out)[0], Effect::OpenRelay { .. }));
+    }
+
+    #[test]
+    fn a_relay_connection_that_is_up_outlives_the_time_allowed_to_connect() {
+        let mut engine = through_a_relay();
+        engine.handle(at(2), secured(PEER, true));
+        assert!(engine.handle(at(3), Input::Tick).is_empty(), "before its time");
+        engine.handle(at(4), Input::MediaConnected(FIRST));
+        assert!(engine.handle(at(2 + CONNECT_TIMEOUT_MS), Input::Tick).is_empty());
     }
 
     #[test]

@@ -108,6 +108,14 @@ unwrap_used = "deny"
 [profile.dev]
 debug = "line-tables-only"
 
+# The tests under mutation testing. Optimised dependencies take the `quorum-room` tests from six
+# minutes to seconds; the workspace itself stays unoptimised, so each mutant builds quickly.
+[profile.mutants]
+inherits = "test"
+
+[profile.mutants.package."*"]
+opt-level = 2
+
 # Overflow checks stay on in release, so a wrong length computed from network bytes panics instead
 # of wrapping. `panic = "abort"` is not set.
 [profile.release]

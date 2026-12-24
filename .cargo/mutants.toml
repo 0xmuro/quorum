@@ -18,6 +18,12 @@ exclude_re = [
     "replace > with >= in say",
     # The own number is never among those present, so `<` and `<=` agree.
     "replace < with <= in Room<P>::peer_left",
+    # Nor among the peers, so `>` and `>=` agree.
+    "replace > with >= in Room<P>::commit_exclusion",
+    # The two settings flags are different bits, so `|` and `^` agree.
+    "replace \\| with \\^ in settings_extensions",
+    # OpenMLS refuses a commit with two settings proposals, so the second one never gets here.
+    "replace match guard settings.is_none\\(\\) with true in check_commit",
 ]
 
 # The two 300-member crowd tests of `quorum-mls` take half a minute per mutant and cover nothing the
