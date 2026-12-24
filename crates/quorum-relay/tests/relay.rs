@@ -284,6 +284,10 @@ fn the_code_that_passes_a_packet_on_does_not_allocate() {
         "forwarded {forwarded}, allocations in the part that passes on {in_forward}, in the whole thread {in_thread} ({:.2} per packet)",
         in_thread as f64 / forwarded as f64
     );
-    assert!(forwarded >= 4_000, "{forwarded} packets forwarded");
+    // Audio is at most twelve packets a round (four send, three receive), so what is above that is
+    // video. How much video gets through depends on the machine, which pauses it for longer when
+    // slow; a few hundred packets are enough to show an allocation per packet.
+    let video = forwarded.saturating_sub(200 * 12);
+    assert!(video >= 500, "{forwarded} packets forwarded");
     assert_eq!(in_forward, 0, "our code allocates on the path of a packet");
 }
